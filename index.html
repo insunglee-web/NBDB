@@ -1318,28 +1318,49 @@ tr:hover td{background:#F6FAF9;}
         .st-res ul{list-style:none; margin:8px 0 0; padding:0; font-size:13.5px; line-height:1.6;}
         .st-res li{padding:7px 0; border-top:1px dashed var(--line);}
         .st-res li s{color:var(--sub);}
+        .st-folders{display:flex; gap:6px; border-bottom:2px solid var(--line); margin-bottom:14px; overflow-x:auto;}
+        .st-fold{appearance:none; border:0; background:none; font:inherit; font-size:15px; font-weight:700; color:var(--sub); padding:10px 16px; margin-bottom:-2px; border-bottom:3px solid transparent; cursor:pointer; white-space:nowrap;}
+        .st-fold span{font-weight:600; font-size:13px; color:var(--sub);}
+        .st-fold[aria-selected="true"]{color:var(--teal); border-bottom-color:var(--teal);}
+        .st-fold[aria-selected="true"] span{color:var(--teal);}
+        .st-shown[aria-pressed="true"]{background:var(--teal); border-color:var(--teal); color:#fff;}
+        .st-line{grid-template-columns:52px minmax(0,1fr) auto !important;}
+        .st-skip{height:fit-content; font-size:12.5px; padding:5px 10px; border:1px solid var(--line); background:#fff; color:var(--sub); border-radius:6px; cursor:pointer; font-family:inherit; white-space:nowrap;}
+        .st-skip:hover{border-color:var(--coral); color:var(--coral);}
+        .st-skip.back:hover{border-color:var(--teal); color:var(--teal);}
+        .st-skip:disabled{opacity:.5; cursor:wait;}
+        .st-head .st-skip{margin-left:auto;}
+        .st-filter label{display:none;}
         .st-help{font-size:12.5px; color:var(--sub); line-height:1.7; margin-top:16px;}
       </style>
       <div class="st-top">
         <span id="stWhen">불러오는 중…</span>
         <span>매일 아침 놀발 숙소 <b id="stStays">-</b>곳 안내사항·추가요금·유의사항·체크인·숙소시설·객실 안내를 다시 읽어요</span>
       </div>
+      <div class="st-folders" role="tablist" aria-label="분류">
+        <button type="button" role="tab" class="st-fold" data-f="direct" aria-selected="true">직계약 <span></span></button>
+        <button type="button" role="tab" class="st-fold" data-f="vendor" aria-selected="false">공급사 <span></span></button>
+        <button type="button" role="tab" class="st-fold" data-f="skip" aria-selected="false">스킵됨 <span></span></button>
+      </div>
       <div class="st-kpis" id="stKpis"></div>
       <div class="st-filter">
-        <select id="stVendor" aria-label="판매처"><option value="">판매처 전체</option></select>
+        <button class="btn st-shown" id="stShown" type="button" aria-pressed="false">노출 숙소만 보기</button>
+        <select id="stVendor" aria-label="공급사"><option value="">공급사 전체</option></select>
         <select id="stWhere" aria-label="안내 위치"><option value="">위치 전체</option></select>
         <input type="search" id="stQ" placeholder="숙소명 · PK · 문구 검색" aria-label="검색">
-        <label><input type="checkbox" id="stShown"> 노출 숙소만</label>
         <button class="btn" id="stCsv" type="button">엑셀(CSV) 받기</button>
       </div>
       <p class="st-count" id="stCount"></p>
+      <p class="su-msg" id="stMsg" role="status"></p>
       <div class="st-list" id="stList"><div class="st-empty">불러오는 중…</div></div>
       <button class="btn st-more" id="stMore" type="button" hidden>더 보기</button>
       <details class="st-res" id="stRes"><summary>최근 30일 고쳐진 문구 <span id="stResN"></span></summary><ul id="stResList"></ul></details>
       <p class="st-help">
         <b>높음</b> 작년 이전 날짜가 적힌 문구 · <b>보통</b> 올해 날짜인데 이미 지난 문구 · <b>확인</b> 연도 없이 날짜만 있고 공사·휴장·이벤트 같은 말이 있는 문구.<br>
         앞으로의 날짜가 하나라도 있는 줄, 개관·리모델링 연도 같은 사실, 성수기·동절기처럼 매년 반복되는 안내, 환불 규정은 빼요.
-        온다 연동 펜션은 객실 안내 문구가 없어 숙소 안내만 봐요. 고친 문구는 다음 날 아침 점검 뒤 「고쳐진 문구」로 옮겨져요.
+        온다 연동 펜션은 객실 안내 문구가 없어 숙소 안내만 봐요. 고친 문구는 다음 날 아침 점검 뒤 「고쳐진 문구」로 옮겨져요.<br>
+        <b>스킵</b>: 지난 날짜가 있어도 그대로 둬도 되는 문구는 스킵하면 같은 숙소의 같은 문구는 다시 안 나와요(팀 전체 공유). 「스킵됨」 탭에서 되돌릴 수 있어요.<br>
+        <b>직계약</b> = 숙소와 직접 계약 · <b>공급사</b> = 온다·웹투어·호텔스토리 같은 연동·대행사를 통해 들어온 숙소.
       </p>
     </div>
 
@@ -4937,20 +4958,36 @@ loadData();
 })();
 </script>
 <script>
-// ---------------- 지난 안내 점검 (데이터: stale/stale.json, 매일 아침 갱신) ----------------
+// ---------------- 지난 안내 점검 (데이터: stale/stale.json 매일 아침 갱신 · 스킵: price-scraper /api/stale-skip) ----------------
 (() => {
   const $ = (id) => document.getElementById(id);
   const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const SKIP_API = 'https://price-scraper-iota.vercel.app/api/stale-skip';
   const AGG = ['온다', '웹투어', '호텔스토리', '아고다', 'Travelscape', '떠나요', '호텔엔조이', '동무해피데이즈', '플레이스엠', '여행의 완성', '쇼플레이스', '플러스앤', '이비즈네트웍스', '플레이스토리'];
-  const group = (v) => AGG.find((a) => String(v || '').includes(a)) || '직계약 등';
+  const group = (v) => AGG.find((a) => String(v || '').includes(a)) || '';
   const GCLS = { 높음: 'g1', 보통: 'g2', 확인: 'g3' };
+  const keyOf = (pk, line) => `${String(pk).trim()}¦${String(line).replace(/\s+/g, ' ').trim()}`;
+  const ls = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} } };
   const PAGE = 40;
-  let data = null, loaded = false, shown = PAGE, kpi = '';
+  let data = null, loaded = false, shown = PAGE, kpi = '', folder = 'direct', onlyShown = ls.get('st-shown') === '1';
+  let skips = new Map(); // key → item
+  let skipErr = '';
+
+  const msg = (t, bad) => { $('stMsg').innerHTML = t || ''; $('stMsg').style.color = bad ? 'var(--coral)' : ''; };
+
+  async function loadSkips() {
+    try {
+      const j = await (await fetch(SKIP_API, { cache: 'no-store' })).json();
+      if (!j.ok) throw new Error(j.error || '스킵 목록 오류');
+      skips = new Map(j.items.map((x) => [x.key, x]));
+      skipErr = '';
+    } catch (e) { skipErr = '스킵 목록을 불러오지 못했어요 (' + e.message + '). 스킵한 문구가 다시 보일 수 있어요.'; }
+  }
 
   async function load() {
     loaded = true;
     try {
-      const r = await fetch('stale/stale.json?t=' + Date.now(), { cache: 'no-store' });
+      const [r] = await Promise.all([fetch('stale/stale.json?t=' + Date.now(), { cache: 'no-store' }), loadSkips()]);
       if (!r.ok) throw new Error('HTTP ' + r.status);
       data = await r.json();
     } catch (e) {
@@ -4959,38 +4996,65 @@ loadData();
       loaded = false;
       return;
     }
-    data.rows.forEach((r) => { r.g = group(r.vendor); });
+    data.rows.forEach((r) => { r.g = group(r.vendor); r.k = keyOf(r.pk, r.line); });
     const at = new Date(data.checkedAt);
     $('stWhen').innerHTML = `기준일 <b>${esc(data.today)}</b> · ${at.toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })} 점검`;
     $('stStays').textContent = data.stays.toLocaleString();
-    const opts = (el, list) => { el.innerHTML = el.options[0].outerHTML + list.map(([k, n]) => `<option value="${esc(k)}">${esc(k)} (${n})</option>`).join(''); };
-    const cnt = (f) => Object.entries(data.rows.reduce((a, r) => ((a[f(r)] = (a[f(r)] || 0) + 1), a), {})).sort((a, b) => b[1] - a[1]);
-    opts($('stVendor'), cnt((r) => r.g));
-    opts($('stWhere'), cnt((r) => r.where));
+    $('stShown').setAttribute('aria-pressed', onlyShown);
+    if (skipErr) msg(skipErr, true);
     resolvedList();
     render();
   }
 
+  const live = () => data.rows.filter((r) => !skips.has(r.k));
+  const inFolder = (r) => (folder === 'direct' ? !r.g : r.g);
+
+  // 지금 폴더·필터에 맞는 줄 (스킵됨 탭은 스킵 목록)
   function filtered(ignoreKpi) {
-    const v = $('stVendor').value, w = $('stWhere').value, only = $('stShown').checked;
+    const v = $('stVendor').value, w = $('stWhere').value;
     const q = $('stQ').value.trim().toLowerCase();
-    return data.rows.filter((r) => (!v || r.g === v) && (!w || r.where === w) && (!only || r.display)
-      && (ignoreKpi || !kpi || (kpi === 'new' ? r.since === data.today : r.grade === kpi))
+    const showSet = new Set(data.rows.filter((r) => r.display).map((r) => String(r.pk)));
+    const src = folder === 'skip'
+      ? [...skips.values()].map((x) => ({ ...x, k: x.key, g: group(x.vendor), display: showSet.has(String(x.pk)) || !data.rows.some((r) => String(r.pk) === String(x.pk)) }))
+      : live().filter(inFolder);
+    return src.filter((r) => (folder !== 'vendor' || !v || r.g === v) && (!w || r.where === w) && (!onlyShown || r.display)
+      && (folder === 'skip' || ignoreKpi || !kpi || (kpi === 'new' ? r.since === data.today : r.grade === kpi))
       && (!q || `${r.pk} ${r.name} ${r.vendor} ${r.line} ${r.item}`.toLowerCase().includes(q)));
   }
 
-  function kpis() {
-    const base = filtered(true);
-    const n = (f) => base.filter(f).length;
+  function opts(el, list, keep) {
+    const first = el.options[0].outerHTML;
+    el.innerHTML = first + list.map(([k, n]) => `<option value="${esc(k)}">${esc(k)} (${n})</option>`).join('');
+    if ([...el.options].some((o) => o.value === keep)) el.value = keep;
+  }
+  const cnt = (rows, f) => Object.entries(rows.reduce((a, r) => ((a[f(r)] = (a[f(r)] || 0) + 1), a), {})).sort((a, b) => b[1] - a[1]);
+
+  function chrome() {
+    const L = live().filter((r) => !onlyShown || r.display);
+    const stays = (rows) => new Set(rows.map((r) => r.pk)).size;
+    const d = L.filter((r) => !r.g), v = L.filter((r) => r.g);
+    const lab = { direct: `${stays(d)}곳`, vendor: `${stays(v)}곳`, skip: `${skips.size}줄` };
+    document.querySelectorAll('.st-fold').forEach((b) => {
+      b.setAttribute('aria-selected', b.dataset.f === folder);
+      b.querySelector('span').textContent = lab[b.dataset.f];
+    });
+    $('stVendor').hidden = folder !== 'vendor';
+    const base = folder === 'skip' ? [...skips.values()] : L.filter(inFolder);
+    opts($('stVendor'), cnt(L.filter((r) => r.g), (r) => r.g), $('stVendor').value);
+    opts($('stWhere'), cnt(base, (r) => r.where), $('stWhere').value);
+    $('stKpis').hidden = folder === 'skip';
+    if (folder === 'skip') return;
+    const b = filtered(true);
+    const n = (f) => b.filter(f).length;
     const cards = [
-      ['', '의심 숙소', new Set(base.map((r) => r.pk)).size + '곳', `${base.length}줄`],
+      ['', folder === 'direct' ? '직계약 의심 숙소' : '공급사 의심 숙소', stays(b) + '곳', `${b.length}줄`],
       ['높음', '높음 · 작년 이전', n((r) => r.grade === '높음') + '줄', ''],
       ['보통', '보통 · 올해 지남', n((r) => r.grade === '보통') + '줄', ''],
       ['확인', '확인 · 연도 없음', n((r) => r.grade === '확인') + '줄', ''],
       ['new', '오늘 새로 잡힘', n((r) => r.since === data.today) + '줄', ''],
-      ['res', '최근 30일 고쳐짐', (data.resolved || []).length + '줄', ''],
+      ['res', '최근 30일 고쳐짐', (data.resolved || []).filter((x) => (folder === 'direct') === !group(x.vendor)).length + '줄', ''],
     ];
-    $('stKpis').innerHTML = cards.map(([k, l, v, d]) => `<button type="button" class="kpi" data-k="${k}" aria-pressed="${k === kpi && k !== 'res'}"><div class="label">${l}</div><div class="value">${v}</div>${d ? `<div class="delta flat">${d}</div>` : ''}</button>`).join('');
+    $('stKpis').innerHTML = cards.map(([k, l, v2, dd]) => `<button type="button" class="kpi" data-k="${k}" aria-pressed="${k === kpi && k !== 'res'}"><div class="label">${l}</div><div class="value">${v2}</div>${dd ? `<div class="delta flat">${dd}</div>` : ''}</button>`).join('');
   }
 
   function mark(r) {
@@ -5000,23 +5064,32 @@ loadData();
   }
 
   function render() {
-    kpis();
+    chrome();
     const rows = filtered();
-    const stays = [];
+    const order = [];
     const by = new Map();
-    for (const r of rows) { if (!by.has(r.pk)) { by.set(r.pk, []); stays.push(r.pk); } by.get(r.pk).push(r); }
-    $('stCount').textContent = rows.length ? `숙소 ${stays.length.toLocaleString()}곳 · ${rows.length.toLocaleString()}줄` : '';
-    if (!rows.length) { $('stList').innerHTML = '<div class="st-empty">조건에 맞는 문구가 없어요.</div>'; $('stMore').hidden = true; return; }
-    $('stList').innerHTML = stays.slice(0, shown).map((pk) => {
-      const ls = by.get(pk), a = ls[0];
-      return `<div class="st-stay"><div class="st-head"><a href="https://nolbal.com/stay/detail/${esc(pk)}" target="_blank" rel="noopener">${esc(a.name)}</a>`
-        + `<span class="meta">PK ${esc(pk)} · ${esc(a.vendor || '-')} · ${esc(a.region || '')}${a.display ? '' : ' · 미노출'}</span></div>`
-        + ls.map((r) => `<div class="st-line"><span class="st-g ${GCLS[r.grade]}">${r.grade}</span><div><div class="st-txt">${mark(r)}</div>`
-          + `<div class="st-sub">${esc(r.where)}${r.item ? ' · ' + esc(r.item) : ''} · 마지막 날짜 ${esc(r.last)}${r.since === data.today ? '<span class="st-new">새로</span>' : ` · ${esc(r.since)}부터`}</div></div></div>`).join('')
+    for (const r of rows) { if (!by.has(r.pk)) { by.set(r.pk, []); order.push(r.pk); } by.get(r.pk).push(r); }
+    const isSkip = folder === 'skip';
+    $('stCount').textContent = rows.length ? `숙소 ${order.length.toLocaleString()}곳 · ${rows.length.toLocaleString()}줄${isSkip ? ' 스킵됨' : ''}` : '';
+    if (!rows.length) {
+      $('stList').innerHTML = `<div class="st-empty">${isSkip ? '스킵한 문구가 없어요.' : '조건에 맞는 문구가 없어요.'}</div>`;
+      $('stMore').hidden = true; return;
+    }
+    $('stList').innerHTML = order.slice(0, shown).map((pk) => {
+      const L = by.get(pk), a = L[0];
+      const head = `<div class="st-head"><a href="https://nolbal.com/stay/detail/${esc(pk)}" target="_blank" rel="noopener">${esc(a.name)}</a>`
+        + `<span class="meta">PK ${esc(pk)} · ${esc(a.vendor || '-')}${a.region ? ' · ' + esc(a.region) : ''}${a.display ? '' : ' · 미노출'}</span>`
+        + (isSkip ? '' : (L.length > 1 ? `<button type="button" class="st-skip" data-act="skipStay" data-pk="${esc(pk)}">이 숙소 ${L.length}줄 모두 스킵</button>` : ''))
         + '</div>';
+      return `<div class="st-stay">${head}` + L.map((r) => `<div class="st-line"><span class="st-g ${GCLS[r.grade] || 'g3'}">${esc(r.grade || '-')}</span><div><div class="st-txt">${isSkip ? esc(r.line) : mark(r)}</div>`
+        + `<div class="st-sub">${esc(r.where)}${r.item ? ' · ' + esc(r.item) : ''}${r.last ? ' · 마지막 날짜 ' + esc(r.last) : ''}`
+        + (isSkip ? ` · ${esc(String(r.skippedAt || '').slice(0, 10))} 스킵` : (r.since === data.today ? '<span class="st-new">새로</span>' : ` · ${esc(r.since)}부터`)) + '</div></div>'
+        + (isSkip ? `<button type="button" class="st-skip back" data-act="unskip" data-k="${esc(r.k)}">되돌리기</button>`
+          : `<button type="button" class="st-skip" data-act="skip" data-k="${esc(r.k)}">스킵</button>`)
+        + '</div>').join('') + '</div>';
     }).join('');
-    $('stMore').hidden = stays.length <= shown;
-    $('stMore').textContent = `더 보기 (${(stays.length - shown).toLocaleString()}곳 남음)`;
+    $('stMore').hidden = order.length <= shown;
+    $('stMore').textContent = `더 보기 (${(order.length - shown).toLocaleString()}곳 남음)`;
   }
 
   function resolvedList() {
@@ -5026,21 +5099,65 @@ loadData();
       : '<li>아직 없어요. 담당자가 문구를 고치면 다음 날 아침 점검 뒤 여기에 보여요.</li>';
   }
 
+  async function post(body) {
+    const send = (key) => fetch(SKIP_API, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-promo-key': key || '' }, body: JSON.stringify(body) }).then((r) => r.json());
+    let key = ls.get('pm-key') || '';
+    let j = await send(key);
+    if (j.code === 'bad_key') {
+      key = (window.prompt('편집 비밀번호를 넣어 주세요 (프로모션 관리와 같은 팀 비밀번호)') || '').trim();
+      if (!key) throw new Error('비밀번호를 넣지 않아 저장하지 않았어요.');
+      j = await send(key);
+    }
+    if (!j.ok) throw new Error(j.error || '저장 실패');
+    if (key) ls.set('pm-key', key);
+    return j;
+  }
+
+  async function act(btn) {
+    const a = btn.dataset.act;
+    btn.disabled = true;
+    try {
+      if (a === 'unskip') {
+        await post({ action: 'unskip', keys: [btn.dataset.k] });
+        skips.delete(btn.dataset.k);
+        msg('스킵을 되돌렸어요. 다시 목록에 나와요.');
+      } else {
+        const list = a === 'skipStay' ? live().filter((r) => String(r.pk) === btn.dataset.pk && inFolder(r)) : live().filter((r) => r.k === btn.dataset.k);
+        const items = list.map(({ pk, name, vendor, where, item, line, grade, last }) => ({ pk, name, vendor, where, item, line, grade, last }));
+        await post({ action: 'skip', items });
+        const now = new Date().toISOString();
+        list.forEach((r) => skips.set(r.k, { key: r.k, ...items.find((x) => x.line === r.line), skippedAt: now }));
+        msg(`${list.length}줄 스킵했어요 · 「스킵됨」 탭에서 되돌릴 수 있어요.`);
+      }
+      render();
+    } catch (e) { msg(esc(e.message), true); btn.disabled = false; }
+  }
+
   function csv() {
     const q = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
     const head = ['등급', 'PK', '숙소명', '판매처(공급사)', '구분', '노출', '지역', '위치', '객실·상품', '의심 문구', '지난 날짜', '마지막 날짜', '처음 잡힌 날', '링크'];
-    const body = filtered().map((r) => [r.grade, r.pk, r.name, r.vendor, r.g, r.display ? '노출' : '미노출', r.region, r.where, r.item, r.line, (r.dates || []).join(' / '), r.last, r.since, `https://nolbal.com/stay/detail/${r.pk}`].map(q).join(','));
+    const body = filtered().map((r) => [r.grade, r.pk, r.name, r.vendor, r.g || '직계약', r.display ? '노출' : '미노출', r.region, r.where, r.item, r.line, (r.dates || []).join(' / '), r.last, r.since || r.skippedAt, `https://nolbal.com/stay/detail/${r.pk}`].map(q).join(','));
     const blob = new Blob(['﻿' + [head.map(q).join(','), ...body].join('\r\n')], { type: 'text/csv;charset=utf-8' });
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = `지난안내_의심목록_${data.today.replace(/-/g, '')}.csv`;
-    document.body.appendChild(a); a.click(); a.remove();
-    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+    const name = { direct: '직계약', vendor: '공급사', skip: '스킵됨' }[folder];
+    const el = document.createElement('a');
+    el.href = URL.createObjectURL(blob);
+    el.download = `지난안내_${name}${onlyShown ? '_노출' : ''}_${data.today.replace(/-/g, '')}.csv`;
+    document.body.appendChild(el); el.click(); el.remove();
+    setTimeout(() => URL.revokeObjectURL(el.href), 2000);
   }
 
   const again = () => { shown = PAGE; render(); };
-  ['stVendor', 'stWhere', 'stShown'].forEach((id) => $(id).addEventListener('change', again));
+  ['stVendor', 'stWhere'].forEach((id) => $(id).addEventListener('change', again));
   let tq; $('stQ').addEventListener('input', () => { clearTimeout(tq); tq = setTimeout(again, 200); });
+  $('stShown').addEventListener('click', () => {
+    onlyShown = !onlyShown; ls.set('st-shown', onlyShown ? '1' : '0');
+    $('stShown').setAttribute('aria-pressed', onlyShown); if (data) again();
+  });
+  document.querySelector('.st-folders').addEventListener('click', (e) => {
+    const b = e.target.closest('.st-fold'); if (!b || !data) return;
+    folder = b.dataset.f; kpi = ''; $('stVendor').value = ''; $('stWhere').value = ''; msg(''); again();
+  });
+  $('stList').addEventListener('click', (e) => { const b = e.target.closest('.st-skip'); if (b) act(b); });
   $('stMore').addEventListener('click', () => { shown += PAGE * 2; render(); });
   $('stCsv').addEventListener('click', () => data && csv());
   $('stKpis').addEventListener('click', (e) => {
