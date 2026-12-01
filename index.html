@@ -1284,6 +1284,10 @@ tr:hover td{background:#F6FAF9;}
         #sec-stale [hidden]{display:none !important;}
         .st-top{display:flex; flex-wrap:wrap; gap:8px 16px; align-items:baseline; justify-content:space-between; margin-bottom:12px; font-size:13.5px; color:var(--sub);}
         .st-top b{color:var(--text);}
+        .st-recheck{margin-left:auto; order:2;}
+        .st-sub0{order:3; flex-basis:100%;}
+        .st-sale{font-size:11.5px; font-weight:700; border-radius:4px; padding:1px 6px; margin-left:4px;}
+        .st-sale.on{background:#E3F4F1; color:#0B6F65;} .st-sale.off{background:#ECEFF4; color:#5F6B7D;}
         .st-kpis{display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); gap:10px; margin-bottom:14px;}
         @media (max-width:1100px){.st-kpis{grid-template-columns:repeat(3,minmax(0,1fr));}}
         @media (max-width:560px){.st-kpis{grid-template-columns:repeat(2,minmax(0,1fr));}}
@@ -1335,7 +1339,8 @@ tr:hover td{background:#F6FAF9;}
       </style>
       <div class="st-top">
         <span id="stWhen">불러오는 중…</span>
-        <span>매일 아침 놀발 숙소 <b id="stStays">-</b>곳 안내사항·추가요금·유의사항·체크인·숙소시설·객실 안내를 다시 읽어요</span>
+        <span class="st-recheck"><button class="btn su-btn-main" id="stNow" type="button">지금 확인하기</button></span>
+        <span class="st-sub0">매일 아침 7시 놀발 숙소 <b id="stStays">-</b>곳 안내사항·추가요금·유의사항·체크인·숙소시설·객실 안내를 다시 읽어요</span>
       </div>
       <div class="st-folders" role="tablist" aria-label="분류">
         <button type="button" role="tab" class="st-fold" data-f="direct" aria-selected="true">직계약 <span></span></button>
@@ -1344,7 +1349,7 @@ tr:hover td{background:#F6FAF9;}
       </div>
       <div class="st-kpis" id="stKpis"></div>
       <div class="st-filter">
-        <button class="btn st-shown" id="stShown" type="button" aria-pressed="false">노출 숙소만 보기</button>
+        <button class="btn st-shown" id="stShown" type="button" aria-pressed="false">판매 중 숙소만 보기</button>
         <select id="stVendor" aria-label="공급사"><option value="">공급사 전체</option></select>
         <select id="stWhere" aria-label="안내 위치"><option value="">위치 전체</option></select>
         <input type="search" id="stQ" placeholder="숙소명 · PK · 문구 검색" aria-label="검색">
@@ -1360,7 +1365,7 @@ tr:hover td{background:#F6FAF9;}
         앞으로의 날짜가 하나라도 있는 줄, 개관·리모델링 연도 같은 사실, 성수기·동절기처럼 매년 반복되는 안내, 환불 규정은 빼요.
         온다 연동 펜션은 객실 안내 문구가 없어 숙소 안내만 봐요. 고친 문구는 다음 날 아침 점검 뒤 「고쳐진 문구」로 옮겨져요.<br>
         <b>스킵</b>: 지난 날짜가 있어도 그대로 둬도 되는 문구는 스킵하면 같은 숙소의 같은 문구는 다시 안 나와요(팀 전체 공유). 「스킵됨」 탭에서 되돌릴 수 있어요.<br>
-        <b>직계약</b> = 놀발 어드민 계약 유형이 직계약(DIRECT_DEAL)인 숙소 · <b>공급사</b> = 온다·웹투어·호텔스토리·대행사 등 그 밖의 숙소. <b>노출 숙소만 보기</b> = 어드민에서 노출 켜진 숙소만.
+        <b>직계약</b> = 놀발 어드민 계약 유형이 직계약(DIRECT_DEAL)인 숙소 · <b>공급사</b> = 온다·웹투어·호텔스토리·대행사 등 그 밖의 숙소. <b>판매 중 숙소만 보기</b> = 앞으로 60일 안에 예약 가능한 객실이 하루라도 있는 숙소만(어드민 판매 달력 기준).<br><b>지금 확인하기</b> = 지금 보고 있는 탭의 숙소 안내를 바로 다시 읽어서, 고친 문구는 곧바로 「고쳐진 문구」로 옮겨요(팀 공유). 새로 생긴 지난 문구는 매일 아침 7시 전체 점검에서 잡혀요.
       </p>
     </div>
 
@@ -4971,6 +4976,7 @@ loadData();
   const PAGE = 40;
   let data = null, loaded = false, shown = PAGE, kpi = '', folder = 'direct', onlyShown = ls.get('st-shown') === '1';
   let skips = new Map(); // key → item
+  let fixed = new Map(); // [지금 확인하기]로 고쳐진 게 확인된 줄 key → { on }
   let skipErr = '';
 
   const msg = (t, bad) => { $('stMsg').innerHTML = t || ''; $('stMsg').style.color = bad ? 'var(--coral)' : ''; };
@@ -4980,6 +4986,7 @@ loadData();
       const j = await (await fetch(SKIP_API, { cache: 'no-store' })).json();
       if (!j.ok) throw new Error(j.error || '스킵 목록 오류');
       skips = new Map(j.items.map((x) => [x.key, x]));
+      fixed = new Map((j.fixed || []).map((x) => [x.key, x]));
       skipErr = '';
     } catch (e) { skipErr = '스킵 목록을 불러오지 못했어요 (' + e.message + '). 스킵한 문구가 다시 보일 수 있어요.'; }
   }
@@ -5011,7 +5018,9 @@ loadData();
     render();
   }
 
-  const live = () => data.rows.filter((r) => !skips.has(r.k));
+  const isFixed = (r) => { const f = fixed.get(r.k); return !!f && f.on >= data.today; }; // 아침 점검 뒤에 고쳐진 것만
+  const live = () => data.rows.filter((r) => !skips.has(r.k) && !isFixed(r));
+  const onSale = (r) => r.onSale !== false; // 판매 여부를 못 읽은 숙소는 남겨 둔다
   const inFolder = (r) => (folder === 'direct' ? !r.g : r.g);
 
   // 지금 폴더·필터에 맞는 줄 (스킵됨 탭은 스킵 목록)
@@ -5022,7 +5031,7 @@ loadData();
     const src = folder === 'skip'
       ? [...skips.values()].map((x) => ({ ...x, k: x.key, g: group(x.vendor), display: showSet.has(String(x.pk)) || !data.rows.some((r) => String(r.pk) === String(x.pk)) }))
       : live().filter(inFolder);
-    return src.filter((r) => (folder !== 'vendor' || !v || r.g === v) && (!w || r.where === w) && (!onlyShown || r.display)
+    return src.filter((r) => (folder !== 'vendor' || !v || r.g === v) && (!w || r.where === w) && (!onlyShown || onSale(r))
       && (folder === 'skip' || ignoreKpi || !kpi || (kpi === 'new' ? r.since === data.today : r.grade === kpi))
       && (!q || `${r.pk} ${r.name} ${r.vendor} ${r.line} ${r.item}`.toLowerCase().includes(q)));
   }
@@ -5035,7 +5044,7 @@ loadData();
   const cnt = (rows, f) => Object.entries(rows.reduce((a, r) => ((a[f(r)] = (a[f(r)] || 0) + 1), a), {})).sort((a, b) => b[1] - a[1]);
 
   function chrome() {
-    const L = live().filter((r) => !onlyShown || r.display);
+    const L = live().filter((r) => !onlyShown || onSale(r));
     const stays = (rows) => new Set(rows.map((r) => r.pk)).size;
     const d = L.filter((r) => !r.g), v = L.filter((r) => r.g);
     const lab = { direct: `${stays(d)}곳`, vendor: `${stays(v)}곳`, skip: `${skips.size}줄` };
@@ -5057,7 +5066,7 @@ loadData();
       ['보통', '보통 · 올해 지남', n((r) => r.grade === '보통') + '줄', ''],
       ['확인', '확인 · 연도 없음', n((r) => r.grade === '확인') + '줄', ''],
       ['new', '오늘 새로 잡힘', n((r) => r.since === data.today) + '줄', ''],
-      ['res', '최근 30일 고쳐짐', (data.resolved || []).filter((x) => (folder === 'direct') === !group(x.vendor)).length + '줄', ''],
+      ['res', '최근 30일 고쳐짐', [...[...fixed.values()].filter((x) => x.on >= data.today), ...(data.resolved || [])].filter((x) => (folder === 'direct') === !group(x.vendor)).length + '줄', ''],
     ];
     $('stKpis').innerHTML = cards.map(([k, l, v2, dd]) => `<button type="button" class="kpi" data-k="${k}" aria-pressed="${k === kpi && k !== 'res'}"><div class="label">${l}</div><div class="value">${v2}</div>${dd ? `<div class="delta flat">${dd}</div>` : ''}</button>`).join('');
   }
@@ -5083,7 +5092,7 @@ loadData();
     $('stList').innerHTML = order.slice(0, shown).map((pk) => {
       const L = by.get(pk), a = L[0];
       const head = `<div class="st-head"><a href="https://nolbal.com/stay/detail/${esc(pk)}" target="_blank" rel="noopener">${esc(a.name)}</a>`
-        + `<span class="meta">PK ${esc(pk)} · ${esc(a.vendor || '-')}${a.region ? ' · ' + esc(a.region) : ''}${a.display ? '' : ' · 미노출'}</span>`
+        + `<span class="meta">PK ${esc(pk)} · ${esc(a.vendor || '-')}${a.region ? ' · ' + esc(a.region) : ''}</span>${a.onSale === true ? `<span class="st-sale on">판매 중</span>` : a.onSale === false ? '<span class="st-sale off">판매 없음</span>' : ''}`
         + (isSkip ? '' : (L.length > 1 ? `<button type="button" class="st-skip" data-act="skipStay" data-pk="${esc(pk)}">이 숙소 ${L.length}줄 모두 스킵</button>` : ''))
         + '</div>';
       return `<div class="st-stay">${head}` + L.map((r) => `<div class="st-line"><span class="st-g ${GCLS[r.grade] || 'g3'}">${esc(r.grade || '-')}</span><div><div class="st-txt">${isSkip ? esc(r.line) : mark(r)}</div>`
@@ -5098,7 +5107,8 @@ loadData();
   }
 
   function resolvedList() {
-    const rs = data.resolved || [];
+    const now = [...fixed.values()].filter((x) => x.on >= data.today).map((x) => ({ ...x, on: x.on + ' (지금 확인)' }));
+    const rs = [...now, ...(data.resolved || [])];
     $('stResN').textContent = `(${rs.length}줄)`;
     $('stResList').innerHTML = rs.length ? rs.map((x) => `<li><b>${esc(x.on)}</b> · <a href="https://nolbal.com/stay/detail/${esc(x.pk)}" target="_blank" rel="noopener">${esc(x.name)}</a> <span class="st-sub">(${esc(x.where)}${x.item ? ' · ' + esc(x.item) : ''})</span><br><s>${esc(x.line)}</s></li>`).join('')
       : '<li>아직 없어요. 담당자가 문구를 고치면 다음 날 아침 점검 뒤 여기에 보여요.</li>';
@@ -5140,16 +5150,47 @@ loadData();
 
   function csv() {
     const q = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
-    const head = ['등급', 'PK', '숙소명', '판매처(공급사)', '구분', '노출', '지역', '위치', '객실·상품', '의심 문구', '지난 날짜', '마지막 날짜', '처음 잡힌 날', '링크'];
-    const body = filtered().map((r) => [r.grade, r.pk, r.name, r.vendor, r.g || '직계약', r.display ? '노출' : '미노출', r.region, r.where, r.item, r.line, (r.dates || []).join(' / '), r.last, r.since || r.skippedAt, `https://nolbal.com/stay/detail/${r.pk}`].map(q).join(','));
+    const head = ['등급', 'PK', '숙소명', '판매처(공급사)', '구분', '판매', '지역', '위치', '객실·상품', '의심 문구', '지난 날짜', '마지막 날짜', '처음 잡힌 날', '링크'];
+    const body = filtered().map((r) => [r.grade, r.pk, r.name, r.vendor, r.g || '직계약', r.onSale === true ? '판매 중' : r.onSale === false ? '판매 없음' : '-', r.region, r.where, r.item, r.line, (r.dates || []).join(' / '), r.last, r.since || r.skippedAt, `https://nolbal.com/stay/detail/${r.pk}`].map(q).join(','));
     const blob = new Blob(['﻿' + [head.map(q).join(','), ...body].join('\r\n')], { type: 'text/csv;charset=utf-8' });
     const name = { direct: '직계약', vendor: '공급사', skip: '스킵됨' }[folder];
     const el = document.createElement('a');
     el.href = URL.createObjectURL(blob);
-    el.download = `지난안내_${name}${onlyShown ? '_노출' : ''}_${data.today.replace(/-/g, '')}.csv`;
+    el.download = `지난안내_${name}${onlyShown ? '_판매중' : ''}_${data.today.replace(/-/g, '')}.csv`;
     document.body.appendChild(el); el.click(); el.remove();
     setTimeout(() => URL.revokeObjectURL(el.href), 2000);
   }
+
+  // [지금 확인하기] 지금 탭에 보이는 숙소의 안내 원문을 다시 읽어, 없어진 줄은 고쳐짐으로
+  const norm = (t) => String(t || '').replace(/\s+/g, ' ').trim();
+  async function recheck() {
+    if (!data || folder === 'skip') { msg('직계약·공급사 탭에서 눌러 주세요.'); return; }
+    const rows = filtered().filter((r) => !String(r.where).startsWith('객실'));
+    const pks = [...new Set(rows.map((r) => String(r.pk)))];
+    if (!pks.length) { msg('다시 볼 숙소가 없어요.'); return; }
+    const btn = $('stNow');
+    btn.disabled = true;
+    const got = {};
+    try {
+      for (let i = 0; i < pks.length; i += 25) {
+        btn.textContent = `확인 중… ${Math.min(i + 25, pks.length)}/${pks.length}곳`;
+        const j = await (await fetch(`https://price-scraper-iota.vercel.app/api/stale-recheck?ids=${pks.slice(i, i + 25).join(',')}`, { cache: 'no-store' })).json();
+        Object.assign(got, j.texts || {});
+      }
+      const gone = rows.filter((r) => typeof got[r.pk] === 'string' && got[r.pk] && !norm(got[r.pk]).includes(norm(r.line)));
+      if (gone.length) {
+        await post({ action: 'fixed', items: gone.map(({ pk, name, vendor, where, item, line }) => ({ pk, name, vendor, where, item, line })) });
+        const on = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
+        gone.forEach((r) => fixed.set(r.k, { key: r.k, pk: r.pk, name: r.name, vendor: r.vendor, where: r.where, item: r.item, line: r.line, on }));
+        resolvedList();
+      }
+      const fail = pks.filter((p) => typeof got[p] !== 'string' || !got[p]).length;
+      msg(`숙소 ${pks.length - fail}곳 다시 읽음 · <b>고쳐진 문구 ${gone.length}줄</b>${gone.length ? ' — 목록에서 빼고 아래 「고쳐진 문구」로 옮겼어요' : ''}${fail ? ` · 못 읽은 숙소 ${fail}곳` : ''}`);
+      render();
+    } catch (e) { msg('다시 확인하지 못했어요: ' + esc(e.message), true); }
+    btn.disabled = false; btn.textContent = '지금 확인하기';
+  }
+  $('stNow').addEventListener('click', recheck);
 
   const again = () => { shown = PAGE; render(); };
   ['stVendor', 'stWhere'].forEach((id) => $(id).addEventListener('change', again));
