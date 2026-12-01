@@ -597,7 +597,7 @@ tr:hover td{background:#F6FAF9;}
 
 <div id="loading" class="loading-screen">
   <div class="spinner"></div>
-  <div class="lt">SHEET_ID: 19YzCIYaKWh7BD5wWQqQZqouQMWIIt67Be7wBSOEHl5Y 데이터 불러오는 중…</div>
+  <div class="lt">놀발 어드민 예약 내역 불러오는 중…</div>
 </div>
 
 <div id="app" style="display:none;">
@@ -1687,25 +1687,16 @@ function loadData(full){
 
   function cleanup(){ clearTimeout(_loadTimeoutId); clearInterval(_loadTickerId); delete window[cbName]; const s=document.getElementById('gvizScript'); if(s) s.remove(); }
 
-  window[cbName] = function(json){
+  // 받은 표(t)로 화면 만들기 — 어드민 주문 API·시트 공통
+  function useTable(t, src){
+    freshDone = true;
+    cleanup();
+    var firstRender = !DERIVED.length;
     try{
-      if(!json){ throw new Error('빈 응답을 받았습니다. (STAGE: gviz_response) 외부 네트워크 요청이 차단된 환경(사내망, 미리보기 뷰어 등)일 가능성이 높습니다.'); }
-      if(json.status === 'error'){ throw new Error('(STAGE: gviz_status) ' + (json.errors?.[0]?.detailed_message || 'Google Sheets 오류 응답')); }
-      const table = json.table;
-      if(!table || !table.cols){ throw new Error('(STAGE: gviz_table) 시트 테이블 구조를 읽지 못했습니다. 시트 공유 설정 또는 gid를 확인해주세요.'); }
-      const t = {
-        labels: table.cols.map(c => (c && c.label || '').trim()),
-        ids: table.cols.map(c => (c && c.id) || ''),
-        rows: (table.rows||[]).map(r => (r.c||[]).map(c => c ? (c.f ?? c.v) : null)),
-      };
-      // 일부 열만 받았는데 필요한 헤더가 없으면(시트 열이 옮겨짐) 전체 열로 다시
-      if(!full && NEEDED_HEADERS.some(h => !t.labels.includes(h))){ cleanup(); loadData(true); return; }
-      freshDone = true;
-      cleanup();
-      var firstRender = !DERIVED.length;
       applyTable(t);
-      setSyncStatus('live', 'LIVE');
-      document.getElementById('lastSync').textContent = '동기화: '+new Date().toLocaleTimeString('ko-KR');
+      DATA_SOURCE = src;
+      setSyncStatus('live', 'LIVE', src === 'api' ? '놀발 어드민 예약 내역에서 바로 받음' : '판매내역 시트(예비)에서 받음');
+      document.getElementById('lastSync').textContent = (src === 'api' ? '어드민 동기화: ' : '시트 동기화: ') + new Date().toLocaleTimeString('ko-KR');
       // 다음에 열 때 바로 보여 줄 저장본 (화면 그린 뒤에)
       setTimeout(() => sheetCache.put({ ...t, at: Date.now() }), 1500);
     }catch(err){
@@ -1727,25 +1718,87 @@ function loadData(full){
     }
     document.getElementById('loading').style.display='none';
     document.getElementById('app').style.display='block';
+  }
+
+  // ① 기본: 놀발 어드민 예약 내역 (price-scraper /api/bookings, 월별 · 개인정보 제외)
+  loadFromApi((done, all) => {
+    const el = document.getElementById('loadElapsed');
+    if(el && el.parentNode) el.parentNode.lastChild.textContent = `초 경과 · 어드민 예약 내역 ${done}/${all}개월)`;
+  }).then(t => useTable(t, 'api')).catch(err => {
+    console.warn('[대시보드] 어드민 예약 내역을 못 받아 판매내역 시트로 대신 엽니다:', err);
+    API_ERROR = err.message;
+    loadSheet();
+  });
+
+  // ② 예비: 판매내역 시트 (어드민 쪽이 안 될 때만)
+  function loadSheet(){
+  window[cbName] = function(json){
+    try{
+      if(!json){ throw new Error('빈 응답을 받았습니다. (STAGE: gviz_response) 외부 네트워크 요청이 차단된 환경(사내망, 미리보기 뷰어 등)일 가능성이 높습니다.'); }
+      if(json.status === 'error'){ throw new Error('(STAGE: gviz_status) ' + (json.errors?.[0]?.detailed_message || 'Google Sheets 오류 응답')); }
+      const table = json.table;
+      if(!table || !table.cols){ throw new Error('(STAGE: gviz_table) 시트 테이블 구조를 읽지 못했습니다. 시트 공유 설정 또는 gid를 확인해주세요.'); }
+      const t = {
+        labels: table.cols.map(c => (c && c.label || '').trim()),
+        ids: table.cols.map(c => (c && c.id) || ''),
+        rows: (table.rows||[]).map(r => (r.c||[]).map(c => c ? (c.f ?? c.v) : null)),
+      };
+      // 일부 열만 받았는데 필요한 헤더가 없으면(시트 열이 옮겨짐) 전체 열로 다시
+      if(!full && NEEDED_HEADERS.some(h => !t.labels.includes(h))){ full = true; cleanup(); loadSheet(); return; }
+      useTable(t, 'sheet');
+    }catch(err){
+      showError('(STAGE: 데이터 수신/파싱) ' + err.message + (err.stack? '\n\n['+err.stack.split('\n').slice(0,3).join(' | ')+']':''));
+    }
   };
 
   const script = document.createElement('script');
   script.id = 'gvizScript';
   const gvizUrl = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:json;responseHandler:${cbName}&gid=${GID}${full ? '' : '&tq=' + encodeURIComponent(SHEET_SELECT)}&t=${Date.now()}`;
   script.src = gvizUrl;
-  script.onerror = () => showError('(STAGE: script_load) 시트에 접근할 수 없습니다 (스크립트 로드 실패). 링크 공유 설정, SHEET_ID/gid, 또는 이 파일을 열고 있는 환경(사내망/사내 프록시/샌드박스 미리보기 등)의 외부 네트워크 차단 여부를 확인해주세요.');
+  script.onerror = () => showError('(STAGE: script_load) 어드민 예약 내역(' + (API_ERROR || '') + ')과 판매내역 시트 모두 받지 못했습니다. 네트워크(사내망/VPN/방화벽)나 시트 공유 설정을 확인해주세요.');
   document.body.appendChild(script);
+  }
 
-  // 데이터가 많거나(수만 행) 방금 시트를 대량 편집/붙여넣기 직후라면 구글 쪽 응답이 평소보다 오래 걸릴 수 있어 넉넉하게 대기합니다.
+  // 어드민 월별 조회(수십 개월)가 처음엔 1분 가까이 걸릴 수 있어 넉넉하게 대기합니다.
   _loadTimeoutId = setTimeout(()=>{
-    showError(
-      '응답 시간이 45초를 초과했습니다.\n\n' +
-      '1) 방금 시트에 대량 데이터를 붙여넣었다면, 구글이 처리를 끝낼 때까지 30초~1분 정도 기다린 뒤 "다시 시도"를 눌러주세요.\n' +
-      '2) 아래 주소를 새 브라우저 탭에 직접 붙여넣어 데이터가 뜨는지 확인해보세요 (떠야 정상, 안 뜨면 시트 공유 설정 문제입니다):\n' +
-      gvizUrl.replace(/&t=\d+$/, '') +
-      '\n3) 네트워크(사내망/VPN/방화벽)가 docs.google.com 접속을 막고 있는지도 확인해주세요.'
-    );
-  }, 45000);
+    showError('응답 시간이 2분을 초과했습니다. 잠시 뒤 "다시 시도"를 눌러주세요.' + (API_ERROR ? '\n(어드민: ' + API_ERROR + ')' : ''));
+  }, 120000);
+}
+
+// 놀발 어드민 예약 내역을 2023-01 부터 이번 달까지 월별로 받아 하나의 표로 (6개월씩 동시에)
+const BOOKINGS_API = 'https://price-scraper-iota.vercel.app/api/bookings';
+const BOOKINGS_FROM = '2023-01';
+let DATA_SOURCE = '';
+let API_ERROR = '';
+async function loadFromApi(onProgress){
+  const months = [];
+  const now = new Date(Date.now() + 9*3600e3);
+  let y = +BOOKINGS_FROM.slice(0,4), m = +BOOKINGS_FROM.slice(5);
+  while(y < now.getUTCFullYear() || (y === now.getUTCFullYear() && m <= now.getUTCMonth()+1)){
+    months.push(`${y}-${String(m).padStart(2,'0')}`);
+    if(++m > 12){ m = 1; y++; }
+  }
+  const parts = new Array(months.length);
+  let next = 0, done = 0;
+  async function one(mon){
+    for(let k = 0; k < 3; k++){
+      try{
+        const r = await fetch(`${BOOKINGS_API}?month=${mon}`, { cache: 'no-store' });
+        const j = await r.json();
+        if(!j.ok) throw new Error(j.error || 'HTTP ' + r.status);
+        return j;
+      }catch(e){ if(k === 2) throw new Error(`${mon}: ${e.message}`); await new Promise(ok => setTimeout(ok, 1500 * (k+1))); }
+    }
+  }
+  await Promise.all(Array.from({length: 6}, async () => {
+    while(next < months.length){
+      const i = next++;
+      parts[i] = await one(months[i]);
+      done++; if(onProgress) onProgress(done, months.length);
+    }
+  }));
+  const first = parts.find(p => p && p.labels);
+  return { labels: first.labels, ids: first.ids, rows: parts.flatMap(p => p.rows || []) };
 }
 
 // ---------- helpers ----------
