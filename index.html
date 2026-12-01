@@ -591,6 +591,23 @@ tr:hover td{background:#F6FAF9;}
 @media (max-width:330px){
   .filterbar{grid-template-columns:1fr;}
 }
+
+/* 메뉴 묶음 (2026-12): 큰 메뉴 5개 → 세부 탭 */
+.nav-wrap{background:#fff; border-bottom:1px solid var(--line);}
+.tab-groups{display:flex; gap:6px; padding:12px 28px 0; flex-wrap:wrap;}
+.tgroup{appearance:none; border:1px solid var(--line); background:#fff; color:var(--sub); font:inherit; font-size:14.5px; font-weight:700; padding:8px 16px; border-radius:999px; cursor:pointer; white-space:nowrap;}
+.tgroup:hover{color:var(--text); border-color:#C5CCD6;}
+.tgroup[aria-selected="true"]{background:var(--teal); border-color:var(--teal); color:#fff;}
+.nav-wrap .tabs{border-bottom:0; padding-top:4px;}
+.tab.tg-hide{display:none;}
+@media (max-width:1000px){ .tab-groups{padding-left:18px; padding-right:18px;} }
+@media (max-width:760px){
+  .nav-wrap{position:sticky; top:0; z-index:40; box-shadow:0 1px 0 var(--line);}
+  .nav-wrap .tabs{position:static; box-shadow:none;}
+  .tab-groups{flex-wrap:nowrap; overflow-x:auto; padding:10px 10px 2px; gap:6px; scrollbar-width:none;}
+  .tab-groups::-webkit-scrollbar{display:none;}
+  .tgroup{flex:none; font-size:14px; padding:8px 13px;}
+}
 </style>
 </head>
 <body>
@@ -655,6 +672,14 @@ tr:hover td{background:#F6FAF9;}
     </div>
   </div>
 
+  <div class="nav-wrap" id="navWrap">
+  <div class="tab-groups" id="tabGroups" role="tablist" aria-label="메뉴">
+    <button type="button" class="tgroup" data-g="perf" role="tab">실적</button>
+    <button type="button" class="tgroup" data-g="anal" role="tab">판매 분석</button>
+    <button type="button" class="tgroup" data-g="price" role="tab">가격</button>
+    <button type="button" class="tgroup" data-g="mkt" role="tab">마케팅</button>
+    <button type="button" class="tgroup" data-g="make" role="tab">제작·점검</button>
+  </div>
   <div class="tabs" id="tabs">
     <div class="tab active" data-tab="exec">Executive Summary</div>
     <div class="tab" data-tab="partner">연동사별 실적</div>
@@ -673,6 +698,7 @@ tr:hover td{background:#F6FAF9;}
     <div class="tab" data-tab="detail">상세페이지</div>
     <div class="tab" data-tab="stale">지난 안내 점검</div>
     <div class="tab" data-tab="report">마케팅 보고서</div>
+  </div>
   </div>
 
   <div class="wrap">
@@ -5395,6 +5421,48 @@ loadData();
     const t = e.target.closest('.tab');
     if (t && t.dataset.tab === 'stale' && !loaded) load();
   });
+})();
+</script>
+<script>
+// 메뉴 묶음: 큰 메뉴(실적·판매 분석·가격·마케팅·제작·점검)를 누르면 그 안의 세부 탭만 보인다. 마지막에 본 탭을 기억.
+(() => {
+  const GROUPS = {
+    perf: ['exec', 'kpi', 'sales'],
+    anal: ['partner', 'product', 'region', 'customer', 'coupon', 'smart'],
+    price: ['competitor', 'lowest', 'yearprice'],
+    mkt: ['promo', 'report'],
+    make: ['sogu', 'detail', 'stale'],
+  };
+  const ORDER = Object.values(GROUPS).flat();
+  const groupOf = (t) => Object.keys(GROUPS).find((g) => GROUPS[g].includes(t)) || 'perf';
+  const ls = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} } };
+  const tabsEl = document.getElementById('tabs');
+  const tabOf = (t) => tabsEl.querySelector(`.tab[data-tab="${t}"]`);
+  // 세부 탭 순서를 묶음 순서대로
+  ORDER.forEach((t) => { const el = tabOf(t); if (el) tabsEl.appendChild(el); });
+  const last = {}; // 묶음별 마지막 탭
+  function show(g) {
+    document.querySelectorAll('.tgroup').forEach((b) => b.setAttribute('aria-selected', b.dataset.g === g));
+    tabsEl.querySelectorAll('.tab').forEach((el) => el.classList.toggle('tg-hide', groupOf(el.dataset.tab) !== g));
+  }
+  document.getElementById('tabGroups').addEventListener('click', (e) => {
+    const b = e.target.closest('.tgroup'); if (!b) return;
+    const g = b.dataset.g;
+    show(g);
+    const t = tabOf(last[g] || GROUPS[g][0]);
+    if (t && !t.classList.contains('active')) t.click();
+  });
+  tabsEl.addEventListener('click', (e) => {
+    const t = e.target.closest('.tab'); if (!t) return;
+    const g = groupOf(t.dataset.tab);
+    last[g] = t.dataset.tab;
+    ls.set('nbdb-tab', t.dataset.tab);
+    show(g);
+  });
+  const saved = ls.get('nbdb-tab');
+  const start = saved && tabOf(saved) ? saved : 'exec';
+  show(groupOf(start));
+  if (start !== 'exec') tabOf(start).click();
 })();
 </script>
 </body>
