@@ -608,6 +608,18 @@ tr:hover td{background:#F6FAF9;}
   .tab-groups::-webkit-scrollbar{display:none;}
   .tgroup{flex:none; font-size:14px; padding:8px 13px;}
 }
+
+/* 빠른 기간 버튼 */
+.qd{display:flex; flex-wrap:wrap; gap:4px;}
+.qd button{appearance:none; border:1px solid var(--line); background:#fff; color:var(--sub); font:inherit; font-size:13px; font-weight:600; padding:7px 10px; border-radius:8px; cursor:pointer; white-space:nowrap;}
+.qd button:hover{color:var(--text); border-color:#C5CCD6;}
+.qd button.on{background:var(--teal); border-color:var(--teal); color:#fff;}
+@media (max-width:760px){
+  .qd-wrap{grid-column:1 / -1; min-width:0;}
+  .qd{flex-wrap:nowrap; overflow-x:auto; scrollbar-width:none; padding-bottom:2px;}
+  .qd::-webkit-scrollbar{display:none;}
+  .qd button{flex:none; font-size:13.5px; padding:8px 11px;}
+}
 </style>
 </head>
 <body>
@@ -642,6 +654,20 @@ tr:hover td{background:#F6FAF9;}
     <div class="fgroup">
       <label>종료일</label>
       <input type="date" id="filterEnd" onchange="onFilterChange()">
+    </div>
+    <div class="fgroup qd-wrap">
+      <label>빠른 기간</label>
+      <div class="qd" id="quickDates" role="group" aria-label="빠른 기간">
+        <button type="button" data-q="today">오늘</button>
+        <button type="button" data-q="yday">어제</button>
+        <button type="button" data-q="tw">이번 주</button>
+        <button type="button" data-q="lw">지난 주</button>
+        <button type="button" data-q="tm">이번 달</button>
+        <button type="button" data-q="lm">지난 달</button>
+        <button type="button" data-q="d30">최근 30일</button>
+        <button type="button" data-q="ty">올해</button>
+        <button type="button" data-q="all">전체</button>
+      </div>
     </div>
     <div class="fgroup ss-wrap" id="ssWrap-supplier">
       <label>공급사</label>
@@ -2102,7 +2128,28 @@ function handleSearchSelectKey(e, type){
   }
 }
 
-function onFilterChange(){
+// 빠른 기간: 시작일·종료일을 채우고 필터 적용 (주 = 월~일). 날짜를 직접 바꾸면 선택 표시가 풀린다.
+function quickDate(q){
+  const iso = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+  const t = new Date(); t.setHours(0,0,0,0);
+  const day = (n) => new Date(t.getFullYear(), t.getMonth(), t.getDate() + n);
+  const mon = day(-((t.getDay() + 6) % 7));
+  const R = {
+    today: [t, t], yday: [day(-1), day(-1)],
+    tw: [mon, t], lw: [new Date(mon.getTime() - 7*864e5), new Date(mon.getTime() - 864e5)],
+    tm: [new Date(t.getFullYear(), t.getMonth(), 1), t], lm: [new Date(t.getFullYear(), t.getMonth()-1, 1), new Date(t.getFullYear(), t.getMonth(), 0)],
+    d30: [day(-29), t], ty: [new Date(t.getFullYear(), 0, 1), t], all: [null, null],
+  }[q];
+  if(!R) return;
+  document.getElementById('filterStart').value = R[0] ? iso(R[0]) : '';
+  document.getElementById('filterEnd').value = R[1] ? iso(R[1]) : '';
+  document.querySelectorAll('#quickDates button').forEach(b => b.classList.toggle('on', b.dataset.q === q));
+  onFilterChange(true);
+}
+document.addEventListener('click', (e) => { const b = e.target.closest && e.target.closest('#quickDates button'); if(b) quickDate(b.dataset.q); });
+
+function onFilterChange(fromQuick){
+  if(fromQuick !== true) document.querySelectorAll('#quickDates button.on').forEach(b => b.classList.remove('on'));
   const startVal = document.getElementById('filterStart').value;
   const endVal = document.getElementById('filterEnd').value;
   FILTERS.start = startVal ? new Date(startVal+'T00:00:00') : null;
@@ -2111,6 +2158,7 @@ function onFilterChange(){
 }
 
 function resetFilters(){
+  document.querySelectorAll('#quickDates button.on').forEach(b => b.classList.remove('on'));
   document.getElementById('filterStart').value='';
   document.getElementById('filterEnd').value='';
   FILTERS.start=null; FILTERS.end=null; FILTERS.supplier=''; FILTERS.region='';
