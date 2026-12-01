@@ -1360,7 +1360,7 @@ tr:hover td{background:#F6FAF9;}
         앞으로의 날짜가 하나라도 있는 줄, 개관·리모델링 연도 같은 사실, 성수기·동절기처럼 매년 반복되는 안내, 환불 규정은 빼요.
         온다 연동 펜션은 객실 안내 문구가 없어 숙소 안내만 봐요. 고친 문구는 다음 날 아침 점검 뒤 「고쳐진 문구」로 옮겨져요.<br>
         <b>스킵</b>: 지난 날짜가 있어도 그대로 둬도 되는 문구는 스킵하면 같은 숙소의 같은 문구는 다시 안 나와요(팀 전체 공유). 「스킵됨」 탭에서 되돌릴 수 있어요.<br>
-        <b>직계약</b> = 숙소와 직접 계약 · <b>공급사</b> = 온다·웹투어·호텔스토리 같은 연동·대행사를 통해 들어온 숙소.
+        <b>직계약</b> = 놀발 어드민 계약 유형이 직계약(DIRECT_DEAL)인 숙소 · <b>공급사</b> = 온다·웹투어·호텔스토리·대행사 등 그 밖의 숙소. <b>노출 숙소만 보기</b> = 어드민에서 노출 켜진 숙소만.
       </p>
     </div>
 
@@ -4996,7 +4996,12 @@ loadData();
       loaded = false;
       return;
     }
-    data.rows.forEach((r) => { r.g = group(r.vendor); r.k = keyOf(r.pk, r.line); });
+    // 직계약 = admin 계약 유형 DIRECT_DEAL (없으면 이름으로 추정) · 공급사 = 그 밖(온다·웹투어·대행 등)
+    data.rows.forEach((r) => {
+      const direct = r.vt ? r.vt === 'DIRECT_DEAL' : !group(r.vendor);
+      r.g = direct ? '' : (group(r.vendor) || group(r.admVendor) || r.admVendor || r.vendor || '기타');
+      r.k = keyOf(r.pk, r.line);
+    });
     const at = new Date(data.checkedAt);
     $('stWhen').innerHTML = `기준일 <b>${esc(data.today)}</b> · ${at.toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })} 점검`;
     $('stStays').textContent = data.stays.toLocaleString();
