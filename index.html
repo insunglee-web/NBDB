@@ -620,6 +620,15 @@ tr:hover td{background:#F6FAF9;}
   .qd::-webkit-scrollbar{display:none;}
   .qd button{flex:none; font-size:13.5px; padding:8px 11px;}
 }
+
+/* 상품별 TOP 20: 막대 20개에 이름 하나씩 보이게 높이 확보 */
+#sec-product .chart-box.tall{height:660px !important;}
+@media (max-width:760px){ #sec-product .chart-box.tall{height:620px !important;} }
+
+#sec-smart tfoot td{font-weight:700; color:var(--text); background:var(--panel-2); border-top:2px solid var(--line); border-bottom:0;}
+
+.pm-stats .pm-gmvstat{background:#E3F4F1; color:#0B6F65; border-radius:8px; padding:4px 10px;}
+.pm-stats .pm-gmvstat b{color:#0B6F65;}
 </style>
 </head>
 <body>
@@ -1375,7 +1384,7 @@ tr:hover td{background:#F6FAF9;}
       <p class="sm-help" style="margin-top:12px;">
         놀발 어드민 예약 내역에서 <b>채널명이 「네이버스마트스토어」</b>인 예약만 모았어요(주문일 기준, 대시보드 위쪽 필터와 무관).
         <b>거래액</b> = 판매가(취소 제외) · <b>놀발 수수료</b> = 놀발 매출 · <b>네이버 수수료</b> = 스마트스토어 채널 수수료 · <b>입금액</b> = 네이버에서 들어오는 금액(판매가 − 네이버 수수료).
-        취소된 주문은 목록에 줄을 그어 보여 주고 합계에서는 빼요.
+        취소된 주문은 목록에 줄을 그어 보여 주고, 합계에 넣을지는 오른쪽 위 「취소 미포함 / 취소 포함」을 따라요.
       </p>
     </div>
 
@@ -2172,6 +2181,7 @@ function setCancelMode(includeCancelled){
   document.getElementById('btnCancelExclude').classList.toggle('active', !includeCancelled);
   document.getElementById('btnCancelInclude').classList.toggle('active', includeCancelled);
   refreshAll();
+  document.dispatchEvent(new Event('nbdb-cancel')); // 프로모션 관리 월 합계 등 탭 밖 화면도 다시
 }
 
 function safeRun(fnName, fn){
@@ -2200,7 +2210,9 @@ function renderSmart(){
   const won = (n) => Math.round(n||0).toLocaleString('ko-KR');
   const ymd = (d) => d ? `${d.getFullYear()}.${String(d.getMonth()+1).padStart(2,'0')}.${String(d.getDate()).padStart(2,'0')}` : '-';
   const rows = smartRows();
-  const net = rows.filter(d => !d.cancelled);
+  // 오른쪽 위 「취소 미포함/취소 포함」 토글을 따른다
+  const inc = !!FILTERS.includeCancelled;
+  const net = inc ? rows : rows.filter(d => !d.cancelled);
   const sum = (a, f) => a.reduce((s,d) => s + (f(d)||0), 0);
   const all = DERIVED.filter(d => SMART_CH.test(d.salesCh || ''));
   if(DATA_SOURCE && DATA_SOURCE !== 'api'){
@@ -2211,7 +2223,7 @@ function renderSmart(){
   }
   const gmv = sum(net, d => d.price), fee = sum(net, d => d.profit), ch = sum(net, d => d.chFee), dep = sum(net, d => d.chDeposit);
   const cards = [
-    ['주문(취소 제외)', net.length + '건', `전체 ${rows.length}건 · 취소 ${rows.length - net.length}건`],
+    [inc ? '주문(취소 포함)' : '주문(취소 제외)', net.length + '건', `전체 ${rows.length}건 · 취소 ${rows.filter(d => d.cancelled).length}건`],
     ['거래액', won(gmv) + '원', net.length ? `객단가 ${won(gmv/net.length)}원` : ''],
     ['놀발 수수료(매출)', won(fee) + '원', gmv ? `거래액의 ${(fee/gmv*100).toFixed(1)}%` : ''],
     ['네이버 수수료', won(ch) + '원', gmv ? `거래액의 ${(ch/gmv*100).toFixed(2)}%` : ''],
@@ -2225,19 +2237,23 @@ function renderSmart(){
   }
   const group = (key) => {
     const m = new Map();
-    rows.forEach(d => { const k = key(d); const g = m.get(k) || {k, n:0, cx:0, gmv:0, fee:0, ch:0}; if(d.cancelled) g.cx++; else { g.n++; g.gmv += d.price; g.fee += d.profit; g.ch += d.chFee || 0; } m.set(k, g); });
+    rows.forEach(d => { const k = key(d); const g = m.get(k) || {k, n:0, cx:0, gmv:0, fee:0, ch:0}; if(d.cancelled) g.cx++; if(!d.cancelled || inc){ g.n++; g.gmv += d.price; g.fee += d.profit; g.ch += d.chFee || 0; } m.set(k, g); });
     return [...m.values()];
   };
-  const tbl = (head, body) => `<table><thead><tr>${head.map(([h,r]) => `<th${r?' class="r"':''}>${h}</th>`).join('')}</tr></thead><tbody>${body}</tbody></table>`;
+  const tbl = (head, body, foot) => `<table><thead><tr>${head.map(([h,r]) => `<th${r?' class="r"':''}>${h}</th>`).join('')}</tr></thead><tbody>${body}</tbody>${foot ? `<tfoot><tr class="sm-sum">${foot}</tr></tfoot>` : ''}</table>`;
+  const tot = (gs) => gs.reduce((a,g) => ({n:a.n+g.n, cx:a.cx+g.cx, gmv:a.gmv+g.gmv, fee:a.fee+g.fee, ch:a.ch+g.ch}), {n:0,cx:0,gmv:0,fee:0,ch:0});
   const months = group(d => `${d.created.getFullYear()}.${String(d.created.getMonth()+1).padStart(2,'0')}`).sort((a,b) => b.k.localeCompare(a.k));
   el('smMonthly').innerHTML = tbl([['월'],['주문',1],['취소',1],['거래액',1],['놀발 수수료',1],['네이버 수수료',1]],
-    months.map(g => `<tr><td>${g.k}</td><td class="r">${g.n}</td><td class="r">${g.cx}</td><td class="r">${won(g.gmv)}</td><td class="r">${won(g.fee)}</td><td class="r">${won(g.ch)}</td></tr>`).join(''));
+    months.map(g => `<tr><td>${g.k}</td><td class="r">${g.n}</td><td class="r">${g.cx}</td><td class="r">${won(g.gmv)}</td><td class="r">${won(g.fee)}</td><td class="r">${won(g.ch)}</td></tr>`).join(''),
+    (t => `<td>합계</td><td class="r">${t.n}</td><td class="r">${t.cx}</td><td class="r">${won(t.gmv)}</td><td class="r">${won(t.fee)}</td><td class="r">${won(t.ch)}</td>`)(tot(months)));
   const stays = group(d => d.stay || '(숙소명 없음)').sort((a,b) => b.gmv - a.gmv || b.n - a.n);
   el('smStays').innerHTML = tbl([['숙소'],['주문',1],['취소',1],['거래액',1],['놀발 수수료',1]],
-    stays.map(g => `<tr><td class="wrap">${esc(g.k)}</td><td class="r">${g.n}</td><td class="r">${g.cx}</td><td class="r">${won(g.gmv)}</td><td class="r">${won(g.fee)}</td></tr>`).join(''));
+    stays.map(g => `<tr><td class="wrap">${esc(g.k)}</td><td class="r">${g.n}</td><td class="r">${g.cx}</td><td class="r">${won(g.gmv)}</td><td class="r">${won(g.fee)}</td></tr>`).join(''),
+    (t => `<td>합계 (${stays.length}곳)</td><td class="r">${t.n}</td><td class="r">${t.cx}</td><td class="r">${won(t.gmv)}</td><td class="r">${won(t.fee)}</td>`)(tot(stays)));
   el('smListN').textContent = `${rows.length}건`;
   el('smList').innerHTML = tbl([['주문일'],['상태'],['숙소'],['상품'],['체크인'],['박',1],['판매가',1],['놀발 수수료',1],['네이버 수수료',1],['입금액',1]],
-    rows.map(d => `<tr${d.cancelled ? ' class="cx"' : ''}><td>${ymd(d.created)}</td><td>${esc(d.status || '')}</td><td class="wrap">${esc(d.stay)}</td><td class="wrap">${esc(d.product)}</td><td>${ymd(d.checkin)}</td><td class="r">${d.nights}</td><td class="r">${won(d.price)}</td><td class="r">${won(d.profit)}</td><td class="r">${won(d.chFee)}</td><td class="r">${won(d.chDeposit)}</td></tr>`).join(''));
+    rows.map(d => `<tr${d.cancelled ? ' class="cx"' : ''}><td>${ymd(d.created)}</td><td>${esc(d.status || '')}</td><td class="wrap">${esc(d.stay)}</td><td class="wrap">${esc(d.product)}</td><td>${ymd(d.checkin)}</td><td class="r">${d.nights}</td><td class="r">${won(d.price)}</td><td class="r">${won(d.profit)}</td><td class="r">${won(d.chFee)}</td><td class="r">${won(d.chDeposit)}</td></tr>`).join(''),
+    `<td colspan="5">합계 (${inc ? '취소 포함' : '취소 제외'} ${net.length}건)</td><td class="r">${sum(net, d => d.nights)}</td><td class="r">${won(gmv)}</td><td class="r">${won(fee)}</td><td class="r">${won(ch)}</td><td class="r">${won(dep)}</td>`);
 }
 function smartCsv(){
   const q = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
@@ -2599,7 +2615,18 @@ function computeAndRenderProduct(){
   const byProduct = {};
   net.forEach(d=>{ const k=d.stay+' · '+d.product; byProduct[k]=(byProduct[k]||0)+d.price; });
   const top20 = Object.entries(byProduct).sort((a,b)=>b[1]-a[1]).slice(0,20);
-  renderChart('chartTopProducts','bar', top20.map(x=>x[0]), [{label:'거래액', data:top20.map(x=>x[1]), backgroundColor:PALETTE[0]}], false, true);
+  // 막대마다 왼쪽에 이름 하나씩 (자동 건너뛰기 끔 · 긴 이름은 줄이고 마우스 올리면 전체)
+  const narrow = window.innerWidth < 760;
+  const shortName = (k) => { const t = k.replace(/^\s*\[[^\]]*\]\s*/, ''); const n = narrow ? 22 : 38; return t.length > n ? t.slice(0, n - 1) + '…' : t; };
+  renderChart('chartTopProducts','bar', top20.map((x,i)=>(i+1)+'. '+shortName(x[0])), [{label:'거래액', data:top20.map(x=>x[1]), backgroundColor:PALETTE[0]}], false, true);
+  const pc = Chart.getChart('chartTopProducts');
+  if(pc){
+    pc.options.scales.y.ticks.autoSkip = false;
+    pc.options.scales.y.ticks.font = { size: narrow ? 11 : 12.5 };
+    pc.options.plugins.tooltip = pc.options.plugins.tooltip || {};
+    pc.options.plugins.tooltip.callbacks = Object.assign({}, pc.options.plugins.tooltip.callbacks, { title: (items) => items.length ? top20[items[0].dataIndex][0] : '' });
+    pc.update('none');
+  }
 
   // supplier table
   const bySup = {};
@@ -4227,6 +4254,30 @@ loadData();
     return { gmv, n, cancelGmv, cancelN, names };
   }
   const won = (v) => v >= 1e8 ? (v / 1e8).toFixed(2).replace(/\.?0+$/, '') + '억' : v >= 1e4 ? Math.round(v / 1e4).toLocaleString() + '만' : v.toLocaleString();
+  // 월 합계: 여러 프로모션이 같은 숙소·기간이면 같은 예약을 두 번 세지 않는다. 대시보드 「취소 미포함/포함」을 따른다.
+  function monthGmv(list, mStart, mEnd) {
+    if (!list.length) return null;
+    if (!pkNames) return { wait: true };
+    if (typeof DERIVED === 'undefined' || !DERIVED.length) return null;
+    const ranges = []; let noPk = 0;
+    for (const it of list) {
+      const names = String(it.pk || '').split(/[,\s]+/).filter(Boolean).map((k) => pkNames[k]).filter(Boolean);
+      if (!names.length || !it.start) { noPk++; continue; }
+      const from = parse(it.start > mStart ? it.start : mStart);
+      const end = it.end || it.start;
+      const to = new Date(parse(end < mEnd ? end : mEnd).getTime() + 864e5);
+      ranges.push({ keys: new Set(names.map(facKey)), from, to });
+    }
+    const inc = !!(typeof FILTERS !== 'undefined' && FILTERS.includeCancelled);
+    let gmv = 0, n = 0;
+    for (const d of DERIVED) {
+      if (!inc && d.cancelled) continue;
+      const k = facKey(d.stay);
+      if (ranges.some((r) => d.created >= r.from && d.created < r.to && r.keys.has(k))) { gmv += d.price; n++; }
+    }
+    return { gmv, n, noPk };
+  }
+  document.addEventListener('nbdb-cancel', () => { if (loaded) render(); });
   function gmvText(g) {
     if (!g) return '';
     if (g.wait) return '불러오는 중';
@@ -4302,6 +4353,14 @@ loadData();
     addStat('확정', monthItems.filter((x) => x.confirm === '확정').length);
     addStat('바이럴 요청', monthItems.filter((x) => (x.viral || []).some((v) => v !== '공구')).length);
     const ns = items.filter(needsSetup).length; if (ns) addStat('세팅 필요', ns, 'alert');
+    // 이 달 프로모션 합계: 보이는 프로모션(구분·확정 필터 반영)의 숙소에서, 이 달 안 + 프로모션 기간 안에 생성된 예약 (같은 예약은 한 번만)
+    const mg = monthGmv(shown, mStart, mEnd);
+    if (mg) {
+      const s2 = el('span', 'pm-gmvstat');
+      s2.append(document.createTextNode('프로모션 거래액 '), el('b', null, mg.wait ? '불러오는 중' : '₩' + won(mg.gmv)), document.createTextNode(' · '), el('b', null, mg.wait ? '-' : mg.n.toLocaleString() + '건'));
+      s2.title = (FILTERS.includeCancelled ? '취소 포함' : '취소 제외') + ` · ${m + 1}월 안에 프로모션 기간과 겹쳐 생성된 예약` + (mg.noPk ? ` · PK 없는 프로모션 ${mg.noPk}건은 빠짐` : '');
+      $('pmStats').append(s2);
+    }
 
     const dayCells = (cls) => {
       const box = el('div', cls);
