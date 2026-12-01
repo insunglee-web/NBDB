@@ -664,6 +664,7 @@ tr:hover td{background:#F6FAF9;}
     <div class="tab" data-tab="region">지역·채널</div>
     <div class="tab" data-tab="customer">고객 분석</div>
     <div class="tab" data-tab="coupon">쿠폰 사용</div>
+    <div class="tab" data-tab="smart">스마트스토어</div>
     <div class="tab" data-tab="competitor">경쟁사 가격</div>
     <div class="tab" data-tab="lowest">최저가상품</div>
     <div class="tab" data-tab="yearprice">연도별 시설금액</div>
@@ -1275,6 +1276,55 @@ tr:hover td{background:#F6FAF9;}
         </div>
       </div>
       <div id="dtRender" aria-hidden="true"></div>
+    </div>
+
+    <!-- 스마트스토어 판매 (데이터: 어드민 예약 내역의 채널명 = 네이버스마트스토어) -->
+    <div class="section" id="sec-smart">
+      <div class="section-title"><span class="num">18</span>스마트스토어 판매 (네이버 스마트스토어로 들어온 예약)</div>
+      <style>
+        .sm-bar{display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-bottom:14px;}
+        .sm-bar select{height:38px; border:1px solid var(--line); border-radius:8px; background:#fff; color:var(--text); padding:0 10px; font:inherit; font-size:14px;}
+        .sm-bar .btn{margin-left:auto;}
+        .sm-bar .note{font-size:13px; color:var(--sub);}
+        .sm-kpis{display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); gap:10px; margin-bottom:14px;}
+        @media (max-width:1100px){.sm-kpis{grid-template-columns:repeat(3,minmax(0,1fr));}}
+        @media (max-width:560px){.sm-kpis{grid-template-columns:repeat(2,minmax(0,1fr));}}
+        .sm-kpis .kpi .value{font-family:var(--body);}
+        .sm-grid{display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:14px; margin-bottom:14px;}
+        @media (max-width:1000px){.sm-grid{grid-template-columns:minmax(0,1fr);}}
+        .sm-card{background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:14px 16px; min-width:0;}
+        .sm-card h3{margin:0 0 10px; font-size:15px;}
+        .sm-scroll{overflow-x:auto;}
+        .sm-card table{width:100%; border-collapse:collapse; font-size:13px;}
+        .sm-card th{position:static; text-align:left; font-size:12px; color:var(--sub); font-weight:600; padding:8px; border-bottom:1px solid var(--line); white-space:nowrap; cursor:default;}
+        .sm-card td{padding:8px; border-bottom:1px solid var(--line); font-family:var(--body); font-size:13px; white-space:nowrap;}
+        .sm-card td.r,.sm-card th.r{text-align:right; font-variant-numeric:tabular-nums;}
+        .sm-card td.wrap{white-space:normal; min-width:160px;}
+        .sm-card tr.cx td{color:var(--sub); text-decoration:line-through;}
+        .sm-empty{padding:30px 0; text-align:center; color:var(--sub);}
+        .sm-help{font-size:12.5px; color:var(--sub); line-height:1.7;}
+      </style>
+      <div class="sm-bar">
+        <select id="smPeriod" aria-label="기간">
+          <option value="this">이번 달</option>
+          <option value="last">지난 달</option>
+          <option value="d30">최근 30일</option>
+          <option value="all" selected>전체</option>
+        </select>
+        <span class="note" id="smNote"></span>
+        <button class="btn" id="smCsv" type="button">엑셀(CSV) 받기</button>
+      </div>
+      <div class="sm-kpis" id="smKpis"></div>
+      <div class="sm-grid">
+        <div class="sm-card"><h3>월별</h3><div class="sm-scroll" id="smMonthly"></div></div>
+        <div class="sm-card"><h3>숙소별</h3><div class="sm-scroll" id="smStays"></div></div>
+      </div>
+      <div class="sm-card"><h3>주문 목록 <span class="note" id="smListN" style="font-weight:400; font-size:13px; color:var(--sub);"></span></h3><div class="sm-scroll" id="smList"></div></div>
+      <p class="sm-help" style="margin-top:12px;">
+        놀발 어드민 예약 내역에서 <b>채널명이 「네이버스마트스토어」</b>인 예약만 모았어요(주문일 기준, 대시보드 위쪽 필터와 무관).
+        <b>거래액</b> = 판매가(취소 제외) · <b>놀발 수수료</b> = 놀발 매출 · <b>네이버 수수료</b> = 스마트스토어 채널 수수료 · <b>입금액</b> = 네이버에서 들어오는 금액(판매가 − 네이버 수수료).
+        취소된 주문은 목록에 줄을 그어 보여 주고 합계에서는 빼요.
+      </p>
     </div>
 
     <!-- 지난 안내 점검 (데이터: stale/stale.json — price_scraper scripts/stale-collect·check·publish 가 매일 아침 갱신) -->
@@ -2057,6 +2107,79 @@ function safeRun(fnName, fn){
 
 // 탭별 그리기. 필터·데이터가 바뀌면 모든 탭을 "다시 그려야 함"으로 표시하고, 지금 보는 탭만 바로 그린다.
 // 나머지 탭은 처음 열 때 그린다 (5만 행 기준 전 탭을 한 번에 그리면 2초 가까이 걸림).
+// ---------------- 스마트스토어 판매 (DERIVED 중 채널명 = 네이버스마트스토어) ----------------
+const SMART_CH = /스마트스토어/;
+function smartRows(){
+  const p = (document.getElementById('smPeriod') || {}).value || 'all';
+  const now = new Date(); now.setHours(0,0,0,0);
+  let from = null, to = null;
+  if(p === 'this'){ from = new Date(now.getFullYear(), now.getMonth(), 1); }
+  else if(p === 'last'){ from = new Date(now.getFullYear(), now.getMonth()-1, 1); to = new Date(now.getFullYear(), now.getMonth(), 1); }
+  else if(p === 'd30'){ from = new Date(now.getTime() - 29*86400000); }
+  return DERIVED.filter(d => SMART_CH.test(d.salesCh || '') && (!from || d.created >= from) && (!to || d.created < to))
+    .sort((a,b) => b.created - a.created);
+}
+function renderSmart(){
+  const el = (id) => document.getElementById(id);
+  if(!el('smKpis')) return;
+  const esc = (s) => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+  const won = (n) => Math.round(n||0).toLocaleString('ko-KR');
+  const ymd = (d) => d ? `${d.getFullYear()}.${String(d.getMonth()+1).padStart(2,'0')}.${String(d.getDate()).padStart(2,'0')}` : '-';
+  const rows = smartRows();
+  const net = rows.filter(d => !d.cancelled);
+  const sum = (a, f) => a.reduce((s,d) => s + (f(d)||0), 0);
+  const all = DERIVED.filter(d => SMART_CH.test(d.salesCh || ''));
+  if(DATA_SOURCE && DATA_SOURCE !== 'api'){
+    el('smNote').textContent = '판매내역 시트로 열려 있어 판매채널 정보가 없어요. 새로고침해 주세요.';
+  } else {
+    const first = all.reduce((m,d) => (!m || d.created < m) ? d.created : m, null);
+    el('smNote').textContent = first ? `${ymd(first)} 첫 주문부터 · 전체 ${all.length}건` : '';
+  }
+  const gmv = sum(net, d => d.price), fee = sum(net, d => d.profit), ch = sum(net, d => d.chFee), dep = sum(net, d => d.chDeposit);
+  const cards = [
+    ['주문(취소 제외)', net.length + '건', `전체 ${rows.length}건 · 취소 ${rows.length - net.length}건`],
+    ['거래액', won(gmv) + '원', net.length ? `객단가 ${won(gmv/net.length)}원` : ''],
+    ['놀발 수수료(매출)', won(fee) + '원', gmv ? `거래액의 ${(fee/gmv*100).toFixed(1)}%` : ''],
+    ['네이버 수수료', won(ch) + '원', gmv ? `거래액의 ${(ch/gmv*100).toFixed(2)}%` : ''],
+    ['네이버 입금액', won(dep) + '원', ''],
+    ['박수', sum(net, d => d.nights) + '박', ''],
+  ];
+  el('smKpis').innerHTML = cards.map(([l,v,s]) => `<div class="kpi"><div class="label">${l}</div><div class="value">${v}</div>${s ? `<div class="delta flat">${s}</div>` : ''}</div>`).join('');
+  if(!rows.length){
+    ['smMonthly','smStays','smList'].forEach(id => el(id).innerHTML = '<div class="sm-empty">이 기간에 스마트스토어 주문이 없어요.</div>');
+    el('smListN').textContent = ''; return;
+  }
+  const group = (key) => {
+    const m = new Map();
+    rows.forEach(d => { const k = key(d); const g = m.get(k) || {k, n:0, cx:0, gmv:0, fee:0, ch:0}; if(d.cancelled) g.cx++; else { g.n++; g.gmv += d.price; g.fee += d.profit; g.ch += d.chFee || 0; } m.set(k, g); });
+    return [...m.values()];
+  };
+  const tbl = (head, body) => `<table><thead><tr>${head.map(([h,r]) => `<th${r?' class="r"':''}>${h}</th>`).join('')}</tr></thead><tbody>${body}</tbody></table>`;
+  const months = group(d => `${d.created.getFullYear()}.${String(d.created.getMonth()+1).padStart(2,'0')}`).sort((a,b) => b.k.localeCompare(a.k));
+  el('smMonthly').innerHTML = tbl([['월'],['주문',1],['취소',1],['거래액',1],['놀발 수수료',1],['네이버 수수료',1]],
+    months.map(g => `<tr><td>${g.k}</td><td class="r">${g.n}</td><td class="r">${g.cx}</td><td class="r">${won(g.gmv)}</td><td class="r">${won(g.fee)}</td><td class="r">${won(g.ch)}</td></tr>`).join(''));
+  const stays = group(d => d.stay || '(숙소명 없음)').sort((a,b) => b.gmv - a.gmv || b.n - a.n);
+  el('smStays').innerHTML = tbl([['숙소'],['주문',1],['취소',1],['거래액',1],['놀발 수수료',1]],
+    stays.map(g => `<tr><td class="wrap">${esc(g.k)}</td><td class="r">${g.n}</td><td class="r">${g.cx}</td><td class="r">${won(g.gmv)}</td><td class="r">${won(g.fee)}</td></tr>`).join(''));
+  el('smListN').textContent = `${rows.length}건`;
+  el('smList').innerHTML = tbl([['주문일'],['상태'],['숙소'],['상품'],['체크인'],['박',1],['판매가',1],['놀발 수수료',1],['네이버 수수료',1],['입금액',1]],
+    rows.map(d => `<tr${d.cancelled ? ' class="cx"' : ''}><td>${ymd(d.created)}</td><td>${esc(d.status || '')}</td><td class="wrap">${esc(d.stay)}</td><td class="wrap">${esc(d.product)}</td><td>${ymd(d.checkin)}</td><td class="r">${d.nights}</td><td class="r">${won(d.price)}</td><td class="r">${won(d.profit)}</td><td class="r">${won(d.chFee)}</td><td class="r">${won(d.chDeposit)}</td></tr>`).join(''));
+}
+function smartCsv(){
+  const q = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+  const f = (d) => d ? `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}` : '';
+  const head = ['주문일','상태','놀발 예약번호','숙소명','상품명','체크인','체크아웃','박수','판매가','놀발 수수료','네이버 수수료','네이버 입금액','취소'];
+  const body = smartRows().map(d => [f(d.created), d.status, d.bookingNo, d.stay, d.product, f(d.checkin), f(d.checkout), d.nights, d.price, d.profit, d.chFee, d.chDeposit, d.cancelled ? '취소' : ''].map(q).join(','));
+  const blob = new Blob(['﻿' + [head.map(q).join(','), ...body].join('\r\n')], { type: 'text/csv;charset=utf-8' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `스마트스토어_판매_${f(new Date()).replace(/-/g,'')}.csv`;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+document.addEventListener('change', (e) => { if(e.target && e.target.id === 'smPeriod') renderSmart(); });
+document.addEventListener('click', (e) => { if(e.target && e.target.id === 'smCsv') smartCsv(); });
+
 const TAB_RENDER = {
   exec: [['computeAndRenderExec', computeAndRenderExec], ['computeAndRenderAnomaly', computeAndRenderAnomaly]],
   partner: [['computeAndRenderPartner', computeAndRenderPartner]],
@@ -2066,6 +2189,7 @@ const TAB_RENDER = {
   region: [['computeAndRenderRegionChannel', computeAndRenderRegionChannel]],
   customer: [['computeAndRenderCustomer', computeAndRenderCustomer]],
   coupon: [['computeAndRenderCoupon', computeAndRenderCoupon]],
+  smart: [['renderSmart', renderSmart]],
 };
 let TAB_DIRTY = new Set();
 function renderTab(tab){
@@ -2128,7 +2252,10 @@ function deriveRows(){
 
     return {created, checkin, checkout, cancelDate, price, nights, rooms, supplier, region1, product, stay, phone, pax, cancelled,
             profit, coupon, partner,
-            channel: classifyChannel(supplier)};
+            channel: classifyChannel(supplier),
+            // 판매채널(어드민 예약 내역의 채널명 — 네이버스마트스토어 등), 상태, 예약번호
+            salesCh: (col(row,'채널명')||'').toString().trim(), chFee: toNum(col(row,'채널 수수료')), chDeposit: toNum(col(row,'채널 입금금액')),
+            status: (col(row,'진행상태')||'').toString().trim(), bookingNo: (col(row,'놀발 예약번호')||'').toString()};
   }).filter(d => d.created); // must have created date to be usable
 }
 function rawGetForDiag(v){ return v==null ? '(빈값/null)' : (typeof v==='string' && v.trim()==='' ? '(빈 문자열)' : String(v)); }
