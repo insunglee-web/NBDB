@@ -1010,7 +1010,7 @@ tr:hover td{background:#F6FAF9;}
     <div class="section" id="sec-competitor">
       <div class="section-title"><span class="num">10</span>경쟁사 가격 (숙박가격비교)</div>
       <div class="footnote" style="margin-bottom:14px;">
-        숙소 + 날짜를 넣으면 <b>놀이의발견 · 여기어때 · 놀유니버스 · 맘맘 · 마이리얼트립</b>에서 실시간으로 조회해
+        숙소 + 날짜를 넣으면 <b>놀이의발견 · 여기어때 · 놀유니버스 · 맘맘 · 마이리얼트립 · 11번가 · 롯데온</b>에서 실시간으로 조회해
         날짜별 최저가를 한 표로 비교합니다. <span style="color:var(--teal);">초록</span> = 그날 최저가,
         맨 아래 요약행에 놀이의발견 가격경쟁력 판정. (조회 5~15초)
       </div>
@@ -3315,7 +3315,8 @@ function cmpRemarks(results, platforms){
     if (mt && mt.soldOut) notes.push(`${p} 매진`);
     else if (mt && mt.fallback) notes.push(`${p} 대체객실`);
     else if (mt && r.warn) notes.push(`${p} 확인필요`);
-    else if (!mt && r.found) notes.push(`${p} 판매없음`);
+    else if (!mt && r.blocked) notes.push(`${p} 자동조회 차단`);
+    else if (!mt && r.found) notes.push(`${p} ${r.reason === '매진' ? '매진' : '판매없음'}`);
   }
   return notes.join(' · ');
 }
@@ -3433,7 +3434,13 @@ function renderCompare(j){
         cells += `<td><span class="cell miss pending">업데이트중</span></td>`;
       } else {
         const why = r ? r.reason || r.error || '없음' : '조회 안 됨';
-        cells += `<td class="${isSelf ? 'self' : ''}"><span class="cell miss" title="${escapeHtml(why)}">–</span></td>`;
+        // 빈칸 대신 이유를 짧게: 차단(링크로 열기) · 매진 · 판매없음 · 없음(그 사이트에 숙소 없음) · 오류
+        let label = '–';
+        if (r && r.blocked) label = r.url ? `<a href="${r.url}" target="_blank" rel="noopener">직접 확인 ↗</a>` : '차단';
+        else if (r && r.found) label = why === '매진' ? '매진' : '판매없음';
+        else if (r && r.error) label = '오류';
+        else if (r) label = '없음';
+        cells += `<td class="${isSelf ? 'self' : ''}"><span class="cell miss" title="${escapeHtml(why)}">${label}</span></td>`;
       }
     }
     body += `<tr><td class="date">${cmpDlabel(n.checkIn)}</td>${cells}<td class="remark">${escapeHtml(cmpRemarks(n.results, platforms))}</td></tr>`;
@@ -3465,7 +3472,7 @@ function renderCompare(j){
     verdict ? ` — <span style="color:var(--teal)">${escapeHtml(verdict)}</span>` : ''
   }</h2>
     <div class="mscroll"><table class="matrix"><thead>${head}</thead><tbody>${body}${sumRow}${avgRow}</tbody></table></div>
-    <div class="legend">숫자를 누르면 예약 페이지로 이동 · <span style="color:var(--teal)">초록</span> = 그날 최저가 · <span style="color:var(--amber)">*</span> = 요청 객실 없어 대체/신뢰도 낮음 · <b>비고</b> = 매진·대체객실·확인필요 (아래 전체 객실에서 확인)</div>`;
+    <div class="legend">숫자를 누르면 예약 페이지로 이동 · <span style="color:var(--teal)">초록</span> = 그날 최저가 · <span style="color:var(--amber)">*</span> = 요청 객실 없어 대체/신뢰도 낮음 · <b>비고</b> = 매진·대체객실·확인필요 (아래 전체 객실에서 확인) · <b>직접 확인 ↗</b> = 그 사이트가 자동 조회를 막아 링크로만 열 수 있음 · <b>없음</b> = 그 사이트에서 숙소를 못 찾음</div>`;
   out.appendChild(matrix);
 
   for (const n of nights){
@@ -3480,7 +3487,9 @@ function renderCompare(j){
       const linkA = r.url ? `<a href="${r.url}" target="_blank" rel="noopener">열기 ↗</a>` : '';
       const list = all.length
         ? `<ul>${all.map(x => `<li class="${x.price === cheapest ? 'cheapest' : ''}"><span>${escapeHtml(x.name)}${x.soldOut ? ' (마감)' : ''}</span><span>${cmpWon(x.price)}</span></li>`).join('')}</ul>`
-        : `<div class="none">${escapeHtml(r.reason || r.error || '판매 없음')}</div>`;
+        : (r.rooms || []).length
+          ? `<ul>${r.rooms.map(x => `<li><span>${escapeHtml(x.name)}</span><span>${x.soldOut ? '매진' : '-'}</span></li>`).join('')}</ul>`
+          : `<div class="none">${escapeHtml(r.reason || r.error || '판매 없음')}</div>`;
       blocks += `<div class="pblock"><h4>${p}${
         r.facilityName && r.facilityName !== j.facility ? ` <span style="color:#9AA3B2">(${escapeHtml(r.facilityName)})</span>` : ''
       } ${linkA}</h4>${list}</div>`;
