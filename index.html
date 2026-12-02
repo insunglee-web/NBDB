@@ -1635,14 +1635,14 @@ tr:hover td{background:#F6FAF9;}
         판매수량·거래액이 비어 있거나 「·」「재확인」인 칸은 합계에서 빠져요. 연도는 시트에 없어서 1월부터 차례로 보고, 월이 앞으로 돌아가면 다음 해로 셉니다.</p>
     </div>
 
-    <!-- 크리에이터 섭외 (팀 공용 저장소: price-scraper /api/creators, 팀 키 필요) -->
+    <!-- 크리에이터 섭외 (팀 공용 저장소: price-scraper /api/creators, 키 없이 열림 · CREATOR_KEY 설정 시에만 잠금) -->
     <div class="section" id="sec-creator">
       <div class="section-title"><span class="num">20</span>크리에이터 발굴·섭외</div>
       <div id="crGate" class="cr-card cr-gate" hidden>
-        <h3>팀 키로 열기</h3>
-        <p class="cr-note">연락처·수수료율이 들어가는 데이터라 팀 공용 키가 있어야 보고 고칠 수 있어요. 키와 이름은 이 브라우저에만 저장됩니다(이름은 누가 바꿨는지 기록용).</p>
+        <h3>잠금 키로 열기</h3>
+        <p class="cr-note">서버에 잠금 키(CREATOR_KEY)가 설정되어 있어요. 키를 넣어야 열려요. 키와 이름은 이 브라우저에만 저장됩니다.</p>
         <div class="cr-f">
-          <label>팀 키<input id="crKey" type="password" autocomplete="off"></label>
+          <label>잠금 키<input id="crKey" type="password" autocomplete="off"></label>
           <label>내 이름<input id="crMe" type="text" placeholder="예: 이인성"></label>
         </div>
         <div class="cr-msg" id="crGateMsg"></div>
@@ -1707,7 +1707,7 @@ tr:hover td{background:#F6FAF9;}
             <div class="cr-card"><h3>연결 상태</h3><ul class="cr-setup cr-note" id="crSetup"></ul></div>
           </div>
           <div class="cr-card"><h3>이 화면이 하는 일과 하지 않는 일</h3><div class="cr-note" id="crHelp"></div></div>
-          <button class="btn" id="crLogout" type="button">이 브라우저에서 팀 키 지우기</button>
+          <button class="btn" id="crLogout" type="button">이 브라우저에서 잠금 키 지우기</button>
         </div>
       </div>
       <div class="cr-drawer" id="crDrawer" hidden><div class="cr-dpanel" id="crDPanel"></div></div>
@@ -5780,7 +5780,7 @@ loadData();
   const STAGES = ['컨택 예정', '제안 발송', '회신 대기', '협의 중', '확정', '콘텐츠 진행', '완료', '보류'];
 
   async function api(method, body, query = '') {
-    const r = await fetch(API + query, { method, cache: 'no-store', headers: { 'content-type': 'application/json', 'x-team-key': ls.get('cr-key') }, body: body ? JSON.stringify({ by: ls.get('cr-me'), ...body }) : undefined });
+    const r = await fetch(API + query, { method, cache: 'no-store', headers: { 'content-type': 'application/json', ...(ls.get('cr-key') ? { 'x-team-key': ls.get('cr-key') } : {}) }, body: body ? JSON.stringify({ by: ls.get('cr-me') || '팀', ...body }) : undefined });
     return r.json();
   }
   function gate(msg, cls) {
@@ -5789,23 +5789,25 @@ loadData();
     $('crGateMsg').className = 'cr-msg ' + (cls || 'err'); $('crGateMsg').textContent = msg || '';
   }
   async function loadCR() {
-    if (!ls.get('cr-key') || !ls.get('cr-me')) return gate('');
     const j = await api('GET', null, '?op=list').catch((e) => ({ ok: false, error: e.message }));
     if (!j.ok) {
-      if (j.code === 'bad_key') { ls.set('cr-key', ''); return gate('팀 키가 맞지 않아요.'); }
+      if (j.code === 'bad_key') { const had = ls.get('cr-key'); ls.set('cr-key', ''); return gate(had ? '키가 맞지 않아요.' : ''); }
       return gate(j.error || '불러오지 못했어요.');
     }
     CR = j;
     $('crGate').hidden = true; $('crApp').hidden = false;
-    $('crWho').textContent = `${ls.get('cr-me')} 님으로 편집 중 · 후보 ${j.items.length}명`;
+    $('crWho').innerHTML = `후보 ${j.items.length}명 · 수정 기록 이름 <input id="crMeInline" type="text" placeholder="선택 (예: 이인성)" style="width:130px;padding:3px 6px;border:1px solid #d0d7de;border-radius:6px;font:inherit">`;
+    $('crMeInline').value = ls.get('cr-me');
+    $('crMeInline').addEventListener('change', (e) => ls.set('cr-me', e.target.value.trim()));
+    $('crLogout').hidden = !ls.get('cr-key');
     renderCR();
   }
   $('crGateBtn').addEventListener('click', () => {
     const k = $('crKey').value.trim(), me = $('crMe').value.trim();
-    if (!k || !me) { $('crGateMsg').className = 'cr-msg err'; $('crGateMsg').textContent = '팀 키와 이름을 모두 넣어 주세요.'; return; }
+    if (!k) { $('crGateMsg').className = 'cr-msg err'; $('crGateMsg').textContent = '키를 넣어 주세요.'; return; }
     ls.set('cr-key', k); ls.set('cr-me', me); loadCR();
   });
-  $('crLogout').addEventListener('click', () => { ls.set('cr-key', ''); CR = null; gate('팀 키를 지웠어요.', 'ok'); });
+  $('crLogout').addEventListener('click', () => { ls.set('cr-key', ''); CR = null; loadCR(); });
   document.querySelector('#sec-creator .cr-sub').addEventListener('click', (e) => {
     const b = e.target.closest('button[data-p]'); if (!b) return;
     curPane = b.dataset.p;
@@ -5987,8 +5989,8 @@ loadData();
       const g = (id) => $(id).value.trim();
       if (!/^https?:\/\//.test(g('caU'))) { $('caMsg').className = 'cr-msg err'; $('caMsg').textContent = '계정 URL 을 넣어 주세요.'; return; }
       if (!g('caSU')) { $('caMsg').className = 'cr-msg err'; $('caMsg').textContent = '어디서 찾았는지 출처 URL 을 넣어 주세요.'; return; }
-      const item = { platform: g('caP'), url: g('caU'), name: g('caN'), category: g('caC'), followers: g('caF'), followersSrc: g('caF') ? (g('caFS') || `수동 확인 (${ls.get('cr-me')})`) : '', sources: [{ url: g('caSU'), note: g('caSN') || '직접 추가' }], demo: $('caDemo').checked };
-      if (g('caGU')) item.gonggu = [{ product: g('caGP'), evidence: g('caGU'), src: `수동 (${ls.get('cr-me')})` }];
+      const item = { platform: g('caP'), url: g('caU'), name: g('caN'), category: g('caC'), followers: g('caF'), followersSrc: g('caF') ? (g('caFS') || `수동 확인 (${ls.get('cr-me') || '팀'})`) : '', sources: [{ url: g('caSU'), note: g('caSN') || '직접 추가' }], demo: $('caDemo').checked };
+      if (g('caGU')) item.gonggu = [{ product: g('caGP'), evidence: g('caGU'), src: `수동 (${ls.get('cr-me') || '팀'})` }];
       const j = await api('POST', { action: 'discover', items: [item], src: '직접 추가' });
       if (!j.ok) { $('caMsg').className = 'cr-msg err'; $('caMsg').textContent = j.error; return; }
       $('caMsg').className = 'cr-msg ok'; $('caMsg').textContent = j.added ? '추가했어요.' : j.updated ? '이미 있는 계정이라 확인한 값만 더했어요.' : '바뀐 내용이 없어요(이미 있는 계정).';
@@ -6000,11 +6002,9 @@ loadData();
   function renderFound() {
     const st = CR.setup || {};
     $('crRunBox').innerHTML = `
-      <div class="cr-bar"><button class="btn" type="button" id="crRunYt"${st.youtube ? '' : ' disabled'}>유튜브 발굴 실행 (여행·육아 키워드)</button>
-        <span class="cr-note">${st.youtube ? 'YouTube Data API 로 채널 검색 → 구독자 10만+ → 최근 영상 20개에서 공구 표현을 찾아 근거로 저장' : 'YOUTUBE_API_KEY 설정 전이라 실행할 수 없어요(데이터 관리 › 연결 상태 참고)'}</span></div>
-      <div class="cr-bar"><input id="crIgH" placeholder="인스타 계정명들 (쉼표로)" style="min-width:260px;"><select id="crIgC"><option value="travel">여행</option><option value="kids">육아</option></select><button class="btn" type="button" id="crRunIg"${st.instagram ? '' : ' disabled'}>인스타 공개 수치 확인</button>
-        <span class="cr-note">${st.instagram ? 'Instagram Graph API(business_discovery)로 팔로워·최근 게시물 확인' : 'IG_USER_ID·IG_ACCESS_TOKEN 설정 전'}</span></div>
-      <p class="cr-note">매일 아침 자동 발굴(예약 작업)은 이 두 가지와 공개 웹 검색 결과(출처 URL이 있는 것만)를 합쳐서 넣어요. 설정 전에는 자동으로 들어오는 후보가 없습니다.</p>`;
+      <p class="cr-note"><b>매일 오전 8시 자동 발굴</b>: 공개 웹(기사·브랜드 공지·공개 채널 페이지)에서 여행·육아 공구 크리에이터를 찾아, 출처 URL이 있는 후보만 넣어요. 9시 전에 아래 날짜 목록에 「신규·갱신」으로 쌓입니다. 이미 있는 계정은 새로 만들지 않고 바뀐 값만 기록해요.</p>
+      ${st.youtube ? `<div class="cr-bar"><button class="btn" type="button" id="crRunYt">유튜브 발굴 지금 실행</button><span class="cr-note">YouTube Data API 로 채널 검색 → 구독자 10만+ → 최근 영상에서 공구 표현을 찾아 근거로 저장</span></div>` : ''}
+      ${st.instagram ? `<div class="cr-bar"><input id="crIgH" placeholder="인스타 계정명들 (쉼표로)" style="min-width:260px;"><select id="crIgC"><option value="travel">여행</option><option value="kids">육아</option></select><button class="btn" type="button" id="crRunIg">인스타 공개 수치 확인</button></div>` : ''}`;
     const msg = (t, c) => { $('crRunMsg').className = 'cr-msg ' + (c || ''); $('crRunMsg').textContent = t; };
     if ($('crRunYt')) $('crRunYt').onclick = async () => { msg('유튜브 발굴 중… (30초쯤)'); const j = await api('POST', { action: 'discover-youtube' }); if (!j.ok) return msg(j.error, 'err'); msg(`키워드 ${j.searched}개 · 채널 ${j.channels}개 확인 → 10만+ ${j.qualified}개 · 신규 ${j.added} · 갱신 ${j.updated}`, 'ok'); loadCR(); };
     if ($('crRunIg')) $('crRunIg').onclick = async () => { const hs = $('crIgH').value.split(/[,\s]+/).filter(Boolean); if (!hs.length) return msg('계정명을 넣어 주세요.', 'err'); msg('확인 중…'); const j = await api('POST', { action: 'ig-lookup', handles: hs, category: $('crIgC').value }); if (!j.ok) return msg(j.error, 'err'); msg(`신규 ${j.added} · 갱신 ${j.updated}${j.errors?.length ? ` · 확인 못 함: ${j.errors.map((e) => e.handle + '(' + e.error + ')').join(', ')}` : ''}`, 'ok'); loadCR(); };
@@ -6026,14 +6026,15 @@ loadData();
   const CSV_COLS = ['플랫폼', '계정', '계정URL', '채널명', '카테고리', '세부분야', '팔로워', '수치확인일', '수치출처', '공구근거URL', '공구상품', '출처URL', '출처설명', '연락처', '수수료율', '과거협업', '섭외단계', '다음연락일', '다음액션', '사전홍보', '오픈홍보', '판매중홍보', '마감홍보', '발견일', '데모'];
   function renderData() {
     const st = CR.setup || {};
-    $('crSetup').innerHTML = `<li>팀 키(TEAM_KEY): <b style="color:#0f8f84">연결됨</b></li>
-      <li>유튜브(YOUTUBE_API_KEY): ${st.youtube ? '<b style="color:#0f8f84">연결됨</b>' : '<b style="color:#c24a4a">설정 필요</b> — Google Cloud 콘솔에서 YouTube Data API v3 를 켜고 API 키를 만들어 Vercel 환경변수에 넣기'}</li>
-      <li>인스타그램(IG_USER_ID·IG_ACCESS_TOKEN): ${st.instagram ? '<b style="color:#0f8f84">연결됨</b>' : '<b style="color:#c24a4a">설정 필요</b> — 회사 인스타를 비즈니스 계정으로 바꿔 페이스북 페이지에 연결 → Meta 개발자 앱에서 장기 토큰 발급 → Vercel 환경변수에 넣기'}</li>`;
+    $('crSetup').innerHTML = `<li>접속: 키 없이 열림 (잠그려면 Vercel 환경변수 CREATOR_KEY)</li>
+      <li>매일 아침 웹 검색 발굴: <b style="color:#0f8f84">켜짐</b> — 이 PC Claude 예약 작업, 오전 8시 (키 없이 동작)</li>
+      <li>유튜브(YOUTUBE_API_KEY): ${st.youtube ? '<b style="color:#0f8f84">연결됨</b>' : '<b style="color:#8a6d00">선택</b> — 넣으면 유튜브 구독자 수·최근 영상을 공식 수치로 자동 확인 (없으면 공개 채널 페이지 기준)'}</li>
+      <li>인스타그램(IG_USER_ID·IG_ACCESS_TOKEN): ${st.instagram ? '<b style="color:#0f8f84">연결됨</b>' : '<b style="color:#8a6d00">선택</b> — 넣으면 인스타 팔로워 수를 공식 수치로 확인 (타임특가 발행 토큰은 다른 계정 조회 권한이 없어 못 씀)'}</li>`;
     $('crHelp').innerHTML = `<ul class="cr-setup">
       <li><b>하는 일</b>: 공식 API(YouTube Data API, Instagram Graph API)와 공개 웹 자료로 후보를 찾고, 플랫폼+계정 ID로 중복 없이 날짜별로 쌓아요. 팔로워 수·최근 콘텐츠는 확인 날짜와 출처를 함께 남기고, 바뀌면 이력으로 더해요.</li>
       <li><b>하지 않는 일</b>: 로그인 우회, 비공개 정보 접근, 비공식 대량 스크래핑. 연락처·과거 협업·수수료율·홍보 4단계 가능 여부는 추측해서 채우지 않고 「미확인」으로 둬요.</li>
       <li><b>인스타그램 한계</b>: 공식 API로는 키워드로 새 계정을 검색할 수 없어서, 공개 웹 검색에서 찾은 계정명을 business_discovery 로 확인해요(비즈니스·크리에이터 계정만 조회됨). 개인 계정은 수치가 「미확인」으로 남아요.</li>
-      <li><b>팀 사용</b>: 데이터는 서버(Upstash Redis)에 저장돼 팀이 같이 봐요. 로그인은 팀 공용 키 + 이름 방식이라, 누가 바꿨는지는 입력한 이름으로 남아요(개인별 계정 로그인이 필요하면 Google 로그인으로 바꿀 수 있어요).</li></ul>`;
+      <li><b>팀 사용</b>: 데이터는 서버(Upstash Redis)에 저장돼 팀이 같이 봐요. 키 없이 열려 있어서 대시보드 주소를 아는 사람은 누구나 보고 고칠 수 있어요. 위쪽 「수정 기록 이름」을 넣으면 누가 바꿨는지 남아요.</li></ul>`;
   }
   const csvQ = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
   function download(name, text) {
