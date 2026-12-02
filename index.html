@@ -1673,9 +1673,24 @@ tr:hover td{background:#F6FAF9;}
             <select id="crFFol"><option value="0">팔로워 전체</option><option value="100000">10만+</option><option value="300000">30만+</option><option value="500000">50만+</option><option value="1000000">100만+</option></select>
             <select id="crFGg"><option value="">공구 이력 전체</option><option value="y">공구 근거 있음</option><option value="n">근거 없음</option><option value="ours">우리와 진행함</option></select>
             <select id="crFStage"><option value="">전체 단계</option></select>
+            <select id="crFReg"><option value="">전체 지역</option></select>
             <select id="crFPromo"><option value="">홍보 4단계 전체</option><option value="all">4단계 모두 확인</option><option value="unk">미확인 있음</option><option value="no">불가 있음</option></select>
             <span class="cr-note" id="crListN"></span>
+            <button class="btn" id="crFindBtn" type="button">한 번 더 찾기</button>
             <button class="btn sp" id="crAddBtn" type="button">+ 후보 직접 추가</button>
+          </div>
+          <div class="cr-card" id="crFind" hidden>
+            <h3>한 번 더 찾기 <small class="cr-note">유튜브 공개 채널 검색 → 구독자 많은 순 10곳의 공개 영상에서 공구 근거·지역·인스타 계정을 확인해요. 저장은 「추가」를 누른 것만.</small></h3>
+            <div class="cr-bar">
+              <input id="crFindQ" type="search" placeholder="예: 리조트 공구, 부산 육아 공구, 아이랑 호캉스" style="min-width:240px;">
+              <select id="crFindC"><option value="travel">여행</option><option value="kids">육아</option></select>
+              <select id="crFindMin"><option value="0">구독자 전체</option><option value="10000">1만+</option><option value="100000" selected>10만+</option></select>
+              <button class="btn sp" id="crFindGo" type="button">찾기</button>
+            </div>
+            <div class="cr-bar" id="crFindChips"></div>
+            <div class="cr-note" id="crFindLinks"></div>
+            <div class="cr-msg" id="crFindMsg"></div>
+            <div class="cr-scroll" id="crFindRes"></div>
           </div>
           <div class="cr-card"><div class="cr-scroll" id="crList"></div></div>
           <p class="cr-note">정렬: 공동구매 근거가 확인된 계정 → 팔로워 많은 순. <span class="cr-unk">미확인</span> = 아직 확인하지 않은 값(추측해서 채우지 않음).</p>
@@ -5852,11 +5867,13 @@ loadData();
     }
     if (curPane === 'list') {
       const sel = $('crFStage'); if (sel.options.length < 2) sel.innerHTML += STAGES.map((s) => `<option>${s}</option>`).join('');
-      const q = $('crQ').value.trim().toLowerCase(), fc = $('crFCat').value, fp = $('crFPlat').value, ff = +$('crFFol').value, fg = $('crFGg').value, fs = $('crFStage').value, fpr = $('crFPromo').value;
-      const rows = sorted(items.filter((c) => (!q || `${c.name} ${c.account} ${c.subfield}`.toLowerCase().includes(q)) && (!fc || c.category === fc) && (!fp || c.platform === fp) && (!ff || (c.followers || 0) >= ff)
+      const q = $('crQ').value.trim().toLowerCase(), fc = $('crFCat').value, fp = $('crFPlat').value, ff = +$('crFFol').value, fg = $('crFGg').value, fs = $('crFStage').value, fpr = $('crFPromo').value, fr = $('crFReg').value;
+      const rs = $('crFReg'), regs = [...new Set(items.flatMap((c) => String(c.region || '').split('·').filter(Boolean)))].sort();
+      if (rs.options.length !== regs.length + 2) { rs.innerHTML = '<option value="">전체 지역</option>' + regs.map((r) => `<option>${esc(r)}</option>`).join('') + '<option value="-">지역 미확인</option>'; rs.value = fr; }
+      const rows = sorted(items.filter((c) => (!q || `${c.name} ${c.account} ${c.subfield} ${c.region || ''} ${c.bio || ''}`.toLowerCase().includes(q)) && (!fr || (fr === '-' ? !c.region : String(c.region || '').split('·').includes(fr))) && (!fc || c.category === fc) && (!fp || c.platform === fp) && (!ff || (c.followers || 0) >= ff)
         && (!fg || (fg === 'y' ? (c.gonggu || []).length : fg === 'n' ? !(c.gonggu || []).length : ourRows(c).length || c.pastCollab)) && (!fs || c.stage === fs) && (!fpr || promoState(c) === fpr || (fpr === 'unk' && promoState(c) === 'unk'))));
       $('crListN').textContent = `${rows.length}명`;
-      $('crList').innerHTML = rows.length ? listTable(rows, ['name', 'cat', 'fol', 'gg', 'ours', 'stage', 'promo', 'next', 'ref']) : (items.length ? '<p class="cr-note">조건에 맞는 후보가 없어요.</p>' : emptyHelp());
+      $('crList').innerHTML = rows.length ? listTable(rows, ['name', 'cat', 'reg', 'fol', 'gg', 'ours', 'stage', 'promo', 'next', 'ref']) : (items.length ? '<p class="cr-note">조건에 맞는 후보가 없어요.</p>' : emptyHelp());
     }
     if (curPane === 'pipe') {
       $('crPipe').innerHTML = STAGES.map((s) => { const cs = sorted(items.filter((c) => c.stage === s)); return `<div class="cr-col"><h4>${s}<span class="cr-unk">${cs.length}</span></h4>${cs.map((c) => `<div class="cr-pc" data-id="${esc(c.id)}"><b>${esc(c.name || c.account)}</b><span class="cr-unk">${c.platform === 'youtube' ? 'YT' : 'IG'} · ${c.followers != null ? short(c.followers) : '미확인'} · ${CAT[c.category] || ''}</span>${c.nextContact ? `<div>다음 연락 ${esc(c.nextContact)}</div>` : ''}${c.nextAction ? `<div class="cr-unk">${esc(c.nextAction)}</div>` : ''}<select data-move="${esc(c.id)}">${STAGES.map((x) => `<option${x === s ? ' selected' : ''}>${x}</option>`).join('')}</select></div>`).join('')}</div>`; }).join('');
@@ -5868,10 +5885,11 @@ loadData();
     return `<p class="cr-note">아직 후보가 없어요. <b>일일 발굴 내역 › 지금 발굴하기</b>에서 유튜브 발굴을 돌리거나, 공개 자료(출처 URL)를 보고 <b>후보 직접 추가</b>로 넣어 주세요. 확인되지 않은 예시 후보는 넣지 않았습니다.</p>`;
   }
   function listTable(rows, cols) {
-    const H = { name: '채널', cat: '카테고리', fol: '팔로워·확인일', gg: '공구 근거', ours: '우리 협업', stage: '단계', promo: '홍보 4단계', next: '다음 연락', ref: '최근 콘텐츠', found: '발견일', src: '출처' };
+    const H = { name: '채널', cat: '카테고리', reg: '지역', fol: '팔로워·확인일', gg: '공구 근거', ours: '우리 협업', stage: '단계', promo: '홍보 4단계', next: '다음 연락', ref: '최근 콘텐츠', found: '발견일', src: '출처' };
     const C = {
       name: (c) => `<td class="wrap">${nameCell(c)}</td>`,
       cat: (c) => `<td>${CAT[c.category] || '미분류'}${c.subfield ? `<br><small class="cr-unk">${esc(c.subfield)}</small>` : ''}</td>`,
+      reg: (c) => `<td>${c.region ? `${esc(c.region)}${/확인 필요/.test(c.regionSrc || '') ? '<br><small class="cr-unk">언급</small>' : ''}` : UNK}</td>`,
       fol: (c) => `<td class="r">${folCell(c)}</td>`,
       gg: (c) => `<td class="r">${(c.gonggu || []).length ? `<span class="cr-badge ok">${c.gonggu.length}건</span>` : UNK}</td>`,
       ours: (c) => { const o = ourRows(c); return `<td>${o.length ? `<span class="cr-badge ok">${o.length}회</span>` : c.pastCollab ? '<span class="cr-badge">메모</span>' : '-'}</td>`; },
@@ -5885,7 +5903,7 @@ loadData();
     return `<table><thead><tr>${cols.map((k) => `<th${k === 'fol' || k === 'gg' ? ' class="r"' : ''}>${H[k]}</th>`).join('')}</tr></thead><tbody>${rows.map((c) => `<tr class="click" data-id="${esc(c.id)}">${cols.map((k) => C[k](c)).join('')}</tr>`).join('')}</tbody></table>`;
   }
   ['crQ'].forEach((id) => $(id).addEventListener('input', renderCR));
-  ['crFCat', 'crFPlat', 'crFFol', 'crFGg', 'crFStage', 'crFPromo'].forEach((id) => $(id).addEventListener('change', renderCR));
+  ['crFCat', 'crFPlat', 'crFFol', 'crFGg', 'crFStage', 'crFPromo', 'crFReg'].forEach((id) => $(id).addEventListener('change', renderCR));
   $('sec-creator').addEventListener('click', (e) => {
     if (e.target.closest('select,a,input,button,textarea,#crDrawer,[data-day]')) return;
     const t = e.target.closest('[data-id]'); if (t && CR) openDetail(t.dataset.id);
@@ -5914,6 +5932,7 @@ loadData();
         <div style="font-size:20px; font-weight:700;">${c.followers != null ? c.followers.toLocaleString('ko-KR') + '명' : '미확인'}</div>
         <div class="cr-note">확인 ${esc(c.followersAt || '-')} · 출처 ${esc(c.followersSrc || '-')}${(c.followers || 0) < (CR.minFollowers || 100000) && c.followers != null ? ' · <b style="color:#c24a4a">10만 미만</b>' : ''}</div>
         ${(c.history || []).length > 1 ? `<ul class="cr-list">${c.history.slice().reverse().map((h) => `<li>${esc(h.at)} · ${Number(h.followers).toLocaleString('ko-KR')} <small>${esc(h.src)}</small></li>`).join('')}</ul>` : ''}</div>
+      ${c.bio ? `<div class="cr-card"><h3>프로필 소개 (공개)</h3><p class="cr-note" style="white-space:pre-wrap;">${esc(c.bio)}</p></div>` : ''}
       <div class="cr-card"><h3>공동구매 이력과 근거 (공개 자료)</h3>
         ${(c.gonggu || []).length ? `<ul class="cr-list">${c.gonggu.map((g) => `<li><b>${esc(g.product)}</b> ${g.period ? `· ${esc(g.period)}` : ''} ${g.result ? `· 성과 ${esc(g.result)}` : ''}<br><a href="${esc(g.evidence)}" target="_blank" rel="noopener">${esc(g.evidence)} ↗</a> <small>${esc(g.src)} · 확인 ${esc(g.at)}</small></li>`).join('')}</ul>` : `<p class="cr-note">확인된 공동구매 근거 없음(${UNK})</p>`}
         <details><summary class="cr-note" style="cursor:pointer;">근거 추가</summary><div class="cr-f" style="margin-top:8px;"><label>상품<input id="crAgP"></label><label>기간<input id="crAgD"></label><label>성과(공개된 경우)<input id="crAgR"></label><label>근거 URL<input id="crAgU" placeholder="https://"></label></div></details></div>
@@ -5927,6 +5946,7 @@ loadData();
         <label>채널명<input data-k="name" value="${esc(c.name)}"></label>
         <label>카테고리${sel('category', [['travel', '여행'], ['kids', '육아'], ['미분류', '미분류']], c.category)}</label>
         <label>세부 분야<input data-k="subfield" value="${esc(c.subfield)}" placeholder="숙소·호텔·입장권 / 육아용품·키즈체험 등"></label>
+        <label>지역<input data-k="region" value="${esc(c.region || '')}" placeholder="미확인 (예: 부산, 창원·김해)"><small class="cr-unk">${esc(c.regionSrc || '')}</small></label>
         <label>팔로워 직접 수정(확인한 경우만)<input data-k="followers" value="${c.followers ?? ''}" inputmode="numeric"></label>
         <label>연락처<input data-k="contact" value="${esc(c.contact)}" placeholder="미확인"></label>
         <label>수수료율(%)<input data-k="commission" value="${esc(c.commission)}" placeholder="미확인" inputmode="decimal"></label>
@@ -5965,6 +5985,58 @@ loadData();
     replaceItem(j.item); renderCR(); openDetail(c.id);
     $('crDMsg').className = 'cr-msg ok'; $('crDMsg').textContent = '저장했어요.';
   }
+
+  // ── 한 번 더 찾기 (수기 검색) ──
+  const FIND_CHIPS = { travel: ['호텔 공구', '리조트 공구', '호캉스 공구', '에어텔 공구', '아이랑 여행 공구', '숙소 특가 오픈', '워터파크 공구', '료칸 공구'], kids: ['육아 공구', '키즈 공구', '아기 공동구매', '키즈 체험 공구', '육아템 공구예고', '아이랑 가볼만한곳 특가'] };
+  let FIND = [];
+  function findChips() {
+    const cat = $('crFindC').value;
+    $('crFindChips').innerHTML = FIND_CHIPS[cat].map((k) => `<button type="button" class="btn" data-chip="${esc(k)}" style="padding:3px 10px;font-size:12px;">${esc(k)}</button>`).join('');
+    const q = $('crFindQ').value.trim() || FIND_CHIPS[cat][0];
+    $('crFindLinks').innerHTML = `인스타그램은 공식 API로 키워드 검색이 안 돼서 직접 보셔야 해요 → <a href="https://www.google.com/search?q=${encodeURIComponent('site:instagram.com ' + q)}" target="_blank" rel="noopener">구글에서 인스타 계정 찾기 ↗</a> · <a href="https://www.instagram.com/explore/search/keyword/?q=${encodeURIComponent(q)}" target="_blank" rel="noopener">인스타에서 검색 ↗</a> · 찾은 계정은 「+ 후보 직접 추가」로 넣어 주세요.`;
+  }
+  $('crFindBtn').addEventListener('click', () => { const b = $('crFind'); b.hidden = !b.hidden; if (!b.hidden) { findChips(); $('crFindQ').focus(); } });
+  $('crFindC').addEventListener('change', findChips);
+  $('crFindQ').addEventListener('input', findChips);
+  $('crFindChips').addEventListener('click', (e) => { const b = e.target.closest('[data-chip]'); if (!b) return; $('crFindQ').value = b.dataset.chip; findChips(); runFind(); });
+  $('crFindQ').addEventListener('keydown', (e) => { if (e.key === 'Enter') runFind(); });
+  $('crFindGo').addEventListener('click', runFind);
+  async function runFind() {
+    const q = $('crFindQ').value.trim();
+    const m = (t, c) => { $('crFindMsg').className = 'cr-msg ' + (c || ''); $('crFindMsg').textContent = t; };
+    if (!q) return m('검색어를 넣어 주세요.', 'err');
+    m('찾는 중… (20초쯤)'); $('crFindRes').innerHTML = '';
+    const j = await api('POST', { action: 'search', q, min: +$('crFindMin').value }).catch((e) => ({ ok: false, error: e.message }));
+    if (!j.ok) return m(j.error, 'err');
+    FIND = j.items;
+    m(`「${q}」 채널 ${j.total}곳 중 조건에 맞는 ${FIND.length}곳을 확인했어요.`, 'ok');
+    if (!FIND.length) { $('crFindRes').innerHTML = `<p class="cr-note">구독자 조건을 낮추거나 다른 검색어로 찾아보세요. <a href="${esc(j.searchUrl)}" target="_blank" rel="noopener">유튜브 검색 결과 열기 ↗</a></p>`; return; }
+    $('crFindRes').innerHTML = `<table><thead><tr><th>채널</th><th class="r">구독자</th><th>지역</th><th>공구 근거</th><th>인스타</th><th></th></tr></thead><tbody>${FIND.map((c, i) => `<tr>
+      <td class="wrap"><a href="https://www.youtube.com/${c.handle ? '@' + encodeURIComponent(c.handle) : 'channel/' + c.channelId}" target="_blank" rel="noopener"><b>${esc(c.name)}</b> ↗</a><br><small class="cr-unk">${esc(String(c.desc || '').slice(0, 90))}</small></td>
+      <td class="r">${c.subs != null ? short(c.subs) : UNK}</td>
+      <td>${c.region ? esc(c.region) + (/확인 필요/.test(c.how || '') ? '<br><small class="cr-unk">언급</small>' : '') : UNK}</td>
+      <td class="wrap">${(c.gonggu || []).length ? c.gonggu.slice(0, 3).map((g) => `<a href="${esc(g.evidence)}" target="_blank" rel="noopener">${esc(g.product.slice(0, 28))} ↗</a>`).join('<br>') : UNK}</td>
+      <td>${c.ig ? `<a href="https://www.instagram.com/${esc(c.ig)}/" target="_blank" rel="noopener">@${esc(c.ig)} ↗</a>` : '-'}</td>
+      <td style="white-space:nowrap;">${c.exists ? '<span class="cr-badge">이미 있음</span>' : `<button type="button" class="btn sp" data-fadd="${i}" data-as="youtube" style="padding:3px 8px;">유튜브로 추가</button>`}${c.ig ? (c.igExists ? ' <span class="cr-badge">인스타 있음</span>' : ` <button type="button" class="btn" data-fadd="${i}" data-as="instagram" style="padding:3px 8px;">인스타로 추가</button>`) : ''}</td></tr>`).join('')}</tbody></table>`;
+  }
+  $('crFindRes').addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-fadd]'); if (!b) return;
+    const c = FIND[+b.dataset.fadd], as = b.dataset.as, cat = $('crFindC').value;
+    const day = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
+    const yurl = `https://www.youtube.com/${c.handle ? '@' + encodeURIComponent(c.handle) : 'channel/' + c.channelId}`;
+    const src = [{ url: yurl, note: `유튜브 공개 채널 (검색 「${$('crFindQ').value.trim()}」, ${ls.get('cr-me') || '팀'} 확인)` }];
+    const base = { category: cat, region: c.region, regionSrc: c.how, bio: c.desc, gonggu: c.gonggu, sources: src };
+    const item = as === 'youtube'
+      ? { ...base, platform: 'youtube', account: c.handle || c.channelId, url: yurl, name: c.name, followers: c.subs, followersSrc: '유튜브 공개 채널 페이지 구독자 수', followersAt: day, refs: c.refs }
+      : { ...base, platform: 'instagram', account: c.ig, url: `https://www.instagram.com/${c.ig}/`, name: c.name };
+    b.disabled = true; b.textContent = '추가 중…';
+    const j = await api('POST', { action: 'discover', items: [item], src: '한 번 더 찾기 (수기)' });
+    if (!j.ok) { b.disabled = false; b.textContent = '다시 시도'; return alert(j.error); }
+    b.outerHTML = '<span class="cr-badge ok">추가됨</span>';
+    if (as === 'youtube') c.exists = true; else c.igExists = true;
+    const r = await api('GET', null, '?op=list');
+    if (r.ok) { CR = r; renderCR(); }
+  });
 
   // ── 직접 추가 ──
   $('crAddBtn').addEventListener('click', () => {
