@@ -1676,9 +1676,11 @@ tr:hover td{background:#F6FAF9;}
             <select id="crFReg"><option value="">전체 지역</option></select>
             <select id="crFPromo"><option value="">홍보 4단계 전체</option><option value="all">4단계 모두 확인</option><option value="unk">미확인 있음</option><option value="no">불가 있음</option></select>
             <span class="cr-note" id="crListN"></span>
+            <button class="btn" id="crSheetBtn" type="button" title="인플루언서 시트 「컨택」 탭의 DM·회신 기록을 가져와요 (매일 아침 자동)">마케팅 시트 반영</button>
             <button class="btn" id="crFindBtn" type="button">한 번 더 찾기</button>
             <button class="btn sp" id="crAddBtn" type="button">+ 후보 직접 추가</button>
           </div>
+          <div class="cr-msg" id="crSheetMsg"></div>
           <div class="cr-card" id="crFind" hidden>
             <h3>한 번 더 찾기 <small class="cr-note">유튜브 공개 채널 검색 → 구독자 많은 순 10곳의 공개 영상에서 공구 근거·지역·인스타 계정을 확인해요. 저장은 「추가」를 누른 것만.</small></h3>
             <div class="cr-bar">
@@ -5873,6 +5875,7 @@ loadData();
       const rows = sorted(items.filter((c) => (!q || `${c.name} ${c.account} ${c.subfield} ${c.region || ''} ${c.bio || ''}`.toLowerCase().includes(q)) && (!fr || (fr === '-' ? !c.region : String(c.region || '').split('·').includes(fr))) && (!fc || c.category === fc) && (!fp || c.platform === fp) && (!ff || (c.followers || 0) >= ff)
         && (!fg || (fg === 'y' ? (c.gonggu || []).length : fg === 'n' ? !(c.gonggu || []).length : ourRows(c).length || c.pastCollab)) && (!fs || c.stage === fs) && (!fpr || promoState(c) === fpr || (fpr === 'unk' && promoState(c) === 'unk'))));
       $('crListN').textContent = `${rows.length}명`;
+      if (!$('crSheetMsg').textContent || /마지막 반영/.test($('crSheetMsg').textContent)) sheetInfo();
       $('crList').innerHTML = rows.length ? listTable(rows, ['name', 'cat', 'reg', 'fol', 'gg', 'ours', 'stage', 'promo', 'next', 'ref']) : (items.length ? '<p class="cr-note">조건에 맞는 후보가 없어요.</p>' : emptyHelp());
     }
     if (curPane === 'pipe') {
@@ -5932,6 +5935,11 @@ loadData();
         <div style="font-size:20px; font-weight:700;">${c.followers != null ? c.followers.toLocaleString('ko-KR') + '명' : '미확인'}</div>
         <div class="cr-note">확인 ${esc(c.followersAt || '-')} · 출처 ${esc(c.followersSrc || '-')}${(c.followers || 0) < (CR.minFollowers || 100000) && c.followers != null ? ' · <b style="color:#c24a4a">10만 미만</b>' : ''}</div>
         ${(c.history || []).length > 1 ? `<ul class="cr-list">${c.history.slice().reverse().map((h) => `<li>${esc(h.at)} · ${Number(h.followers).toLocaleString('ko-KR')} <small>${esc(h.src)}</small></li>`).join('')}</ul>` : ''}</div>
+      ${c.sheet ? `<div class="cr-card"><h3>마케팅 컨택 시트 <small class="cr-note">시트 기준 · ${esc(c.sheet.at || '')} 반영</small></h3><ul class="cr-list">
+        <li>컨택일 ${esc(c.sheet.date || '-')} · DM ${c.sheet.dm || 0}회 ${c.sheet.priority ? '<span class="cr-badge ok">우선 컨택(긍정)</span>' : ''} ${c.sheet.skip ? '<span class="cr-badge">우선 컨택 X</span>' : ''}</li>
+        <li>회신: ${c.sheet.reply ? esc(c.sheet.reply) : '<span class="cr-unk">없음</span>'}</li>
+        ${c.sheet.special ? `<li>특이사항: ${esc(c.sheet.special)}</li>` : ''}</ul>
+        <p class="cr-note">연락처·카톡 아이디는 대시보드에 옮기지 않아요. 시트에서 확인해 주세요. <a href="https://docs.google.com/spreadsheets/d/17CuEzNPD6sX5FwPsuYKzWUIREU4pv6948avQKxjFmk8/edit#gid=1121133237" target="_blank" rel="noopener">시트 열기 ↗</a></p></div>` : ''}
       ${c.bio ? `<div class="cr-card"><h3>프로필 소개 (공개)</h3><p class="cr-note" style="white-space:pre-wrap;">${esc(c.bio)}</p></div>` : ''}
       <div class="cr-card"><h3>공동구매 이력과 근거 (공개 자료)</h3>
         ${(c.gonggu || []).length ? `<ul class="cr-list">${c.gonggu.map((g) => `<li><b>${esc(g.product)}</b> ${g.period ? `· ${esc(g.period)}` : ''} ${g.result ? `· 성과 ${esc(g.result)}` : ''}<br><a href="${esc(g.evidence)}" target="_blank" rel="noopener">${esc(g.evidence)} ↗</a> <small>${esc(g.src)} · 확인 ${esc(g.at)}</small></li>`).join('')}</ul>` : `<p class="cr-note">확인된 공동구매 근거 없음(${UNK})</p>`}
@@ -5985,6 +5993,17 @@ loadData();
     replaceItem(j.item); renderCR(); openDetail(c.id);
     $('crDMsg').className = 'cr-msg ok'; $('crDMsg').textContent = '저장했어요.';
   }
+
+  // ── 마케팅 컨택 시트 반영 ──
+  function sheetInfo() { const x = CR && CR.sheetSync; $('crSheetMsg').className = 'cr-msg'; $('crSheetMsg').textContent = x ? `마케팅 시트 마지막 반영 ${new Date(x.at).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })} · ${x.rows}명 확인 (계정 없는 행 ${x.noHandle}개 제외)` : ''; }
+  $('crSheetBtn').addEventListener('click', async () => {
+    const b = $('crSheetBtn'); b.disabled = true; $('crSheetMsg').className = 'cr-msg'; $('crSheetMsg').textContent = '시트 읽는 중…';
+    const j = await api('POST', { action: 'sheet-sync' }).catch((e) => ({ ok: false, error: e.message }));
+    b.disabled = false;
+    if (!j.ok) { $('crSheetMsg').className = 'cr-msg err'; $('crSheetMsg').textContent = j.error; return; }
+    const r = await api('GET', null, '?op=list'); if (r.ok) { CR = r; renderCR(); }
+    $('crSheetMsg').className = 'cr-msg ok'; $('crSheetMsg').textContent = `시트 ${j.rows}명 확인 → 새로 추가 ${j.added} · 바뀐 내용 반영 ${j.updated}${j.noHandle ? ` · 인스타 계정이 없는 ${j.noHandle}행은 건너뜀` : ''}`;
+  });
 
   // ── 한 번 더 찾기 (수기 검색) ──
   const FIND_CHIPS = { travel: ['호텔 공구', '리조트 공구', '호캉스 공구', '에어텔 공구', '아이랑 여행 공구', '숙소 특가 오픈', '워터파크 공구', '료칸 공구'], kids: ['육아 공구', '키즈 공구', '아기 공동구매', '키즈 체험 공구', '육아템 공구예고', '아이랑 가볼만한곳 특가'] };
