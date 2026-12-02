@@ -733,6 +733,8 @@ tr:hover td{background:#F6FAF9;}
     <div class="tab" data-tab="detail">상세페이지</div>
     <div class="tab" data-tab="stale">지난 안내 점검</div>
     <div class="tab" data-tab="report">마케팅 보고서</div>
+    <div class="tab" data-tab="gonggu">공구 이력</div>
+    <div class="tab" data-tab="creator">크리에이터 섭외</div>
   </div>
   </div>
 
@@ -1553,6 +1555,164 @@ tr:hover td{background:#F6FAF9;}
     </div>
 
     <!-- PROMOTIONS -->
+    <!-- 공구 이력 (놀이의발견 인플루언서 시트 「확정일정」, 성함·번호·메일은 가져오지 않음) -->
+    <div class="section" id="sec-gonggu">
+      <div class="section-title"><span class="num">19</span>놀발 공구 이력</div>
+      <style>
+        .gg-bar,.cr-bar{display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-bottom:12px;}
+        .gg-bar select,.gg-bar input,.cr-bar select,.cr-bar input,.cr-f select,.cr-f input,.cr-f textarea{height:36px; border:1px solid var(--line); border-radius:8px; background:#fff; color:var(--text); padding:0 10px; font:inherit; font-size:13.5px;}
+        .cr-f textarea{height:auto; min-height:64px; padding:8px 10px; width:100%; resize:vertical;}
+        .gg-bar .sp,.cr-bar .sp{margin-left:auto;}
+        .gg-kpis,.cr-kpis{display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:10px; margin-bottom:14px;}
+        .cr-kpis{grid-template-columns:repeat(6,minmax(0,1fr));}
+        @media (max-width:900px){.gg-kpis,.cr-kpis{grid-template-columns:repeat(2,minmax(0,1fr));}}
+        .gg-card,.cr-card{background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:14px 16px; margin-bottom:14px; min-width:0;}
+        .gg-card h3,.cr-card h3{margin:0 0 10px; font-size:15px;}
+        .gg-scroll,.cr-scroll{overflow-x:auto;}
+        .gg-card table,.cr-card table{width:100%; border-collapse:collapse; font-size:13px;}
+        .gg-card th,.cr-card th{position:static; text-align:left; font-size:12px; color:var(--sub); font-weight:600; padding:8px; border-bottom:1px solid var(--line); white-space:nowrap; cursor:default;}
+        .gg-card td,.cr-card td{padding:8px; border-bottom:1px solid var(--line); font-family:var(--body); white-space:nowrap; vertical-align:top;}
+        .gg-card td.r,.gg-card th.r,.cr-card td.r,.cr-card th.r{text-align:right; font-variant-numeric:tabular-nums;}
+        .gg-card td.wrap,.cr-card td.wrap{white-space:normal; min-width:150px;}
+        .gg-card tfoot td{font-weight:700; border-top:2px solid var(--line);}
+        .gg-grid,.cr-grid{display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:14px;}
+        @media (max-width:1000px){.gg-grid,.cr-grid{grid-template-columns:minmax(0,1fr);}}
+        .gg-note,.cr-note{font-size:12.5px; color:var(--sub); line-height:1.7;}
+        .cr-sub{display:flex; gap:6px; flex-wrap:wrap; margin-bottom:14px; border-bottom:1px solid var(--line);}
+        .cr-sub button{border:0; background:none; padding:9px 12px; font:inherit; font-size:14px; color:var(--sub); cursor:pointer; border-bottom:2px solid transparent; margin-bottom:-1px;}
+        .cr-sub button[aria-selected="true"]{color:var(--text); font-weight:700; border-bottom-color:var(--teal);}
+        .cr-pane[hidden]{display:none;}
+        .cr-badge{display:inline-block; font-size:11px; padding:1px 7px; border-radius:999px; background:var(--panel-2); color:var(--sub); border:1px solid var(--line); margin-right:4px; white-space:nowrap;}
+        .cr-badge.ok{background:rgba(47,211,196,.12); color:#0f8f84; border-color:rgba(47,211,196,.35);}
+        .cr-badge.no{background:rgba(232,93,93,.08); color:#c24a4a; border-color:rgba(232,93,93,.3);}
+        .cr-badge.mid{background:rgba(240,173,78,.12); color:#a86a12; border-color:rgba(240,173,78,.35);}
+        .cr-badge.demo{background:#fff3cd; color:#8a6d00; border-color:#f0d36b;}
+        .cr-unk{color:#9AA3B2;}
+        .cr-card tr.click{cursor:pointer;} .cr-card tr.click:hover td{background:#F7F8FA;}
+        .cr-pipe{display:grid; grid-template-columns:repeat(8,minmax(170px,1fr)); gap:10px; overflow-x:auto; padding-bottom:6px;}
+        .cr-col{background:var(--panel-2); border:1px solid var(--line); border-radius:10px; padding:10px; min-height:120px;}
+        .cr-col h4{margin:0 0 8px; font-size:13px; display:flex; justify-content:space-between;}
+        .cr-pc{background:#fff; border:1px solid var(--line); border-radius:8px; padding:8px 9px; margin-bottom:8px; font-size:12.5px; cursor:pointer;}
+        .cr-pc b{display:block; font-size:13px; margin-bottom:2px;}
+        .cr-pc select{width:100%; margin-top:6px; height:28px; font-size:12px; border:1px solid var(--line); border-radius:6px; background:#fff;}
+        .cr-drawer{position:fixed; inset:0; background:rgba(15,23,42,.35); z-index:1000; display:flex; justify-content:flex-end;}
+        .cr-drawer[hidden]{display:none;}
+        .cr-dpanel{width:min(760px,100%); height:100%; overflow-y:auto; background:var(--bg,#f6f7f9); padding:18px 18px 40px; box-shadow:-8px 0 30px rgba(0,0,0,.15);}
+        .cr-dhead{display:flex; gap:10px; align-items:flex-start; justify-content:space-between; margin-bottom:12px;}
+        .cr-dhead h2{margin:0; font-size:19px;}
+        .cr-f{display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px 12px;}
+        @media (max-width:600px){.cr-f{grid-template-columns:minmax(0,1fr);}}
+        .cr-f label{display:flex; flex-direction:column; gap:4px; font-size:12px; color:var(--sub); font-weight:600;}
+        .cr-f .full{grid-column:1/-1;}
+        .cr-list{list-style:none; margin:0; padding:0; font-size:13px;}
+        .cr-list li{padding:7px 0; border-bottom:1px dashed var(--line); line-height:1.5; word-break:break-all;}
+        .cr-list li small{color:var(--sub);}
+        .cr-promo{display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px;}
+        @media (max-width:600px){.cr-promo{grid-template-columns:repeat(2,minmax(0,1fr));}}
+        .cr-camp{border:1px solid var(--line); border-radius:8px; padding:10px; margin-bottom:10px; background:#fff;}
+        .cr-camp table td,.cr-camp table th{padding:4px 6px; border:0;}
+        .cr-camp input{height:30px; width:100%; border:1px solid var(--line); border-radius:6px; padding:0 8px; font:inherit; font-size:12.5px;}
+        .cr-msg{font-size:13px; margin:8px 0; min-height:18px;}
+        .cr-msg.err{color:#c24a4a;} .cr-msg.ok{color:#0f8f84;}
+        .cr-gate{max-width:520px;}
+        .cr-setup li{margin-bottom:6px;}
+      </style>
+      <div class="gg-bar">
+        <select id="ggYear" aria-label="연도"></select>
+        <select id="ggMonth" aria-label="월"><option value="">전체 월</option></select>
+        <select id="ggCat" aria-label="카테고리"><option value="">전체 카테고리</option></select>
+        <input id="ggQ" type="search" placeholder="시설명·인플루언서 검색" style="min-width:200px;">
+        <span class="note gg-note" id="ggNote"></span>
+        <button class="btn sp" id="ggReload" type="button">시트 다시 읽기</button>
+      </div>
+      <div class="gg-kpis" id="ggKpis"></div>
+      <div class="gg-grid">
+        <div class="gg-card"><h3>인플루언서별</h3><div class="gg-scroll" id="ggByInf"></div></div>
+        <div class="gg-card"><h3>시설별</h3><div class="gg-scroll" id="ggByFac"></div></div>
+      </div>
+      <div class="gg-card"><h3>공구 목록 <span class="gg-note" id="ggListN"></span></h3><div class="gg-scroll" id="ggList"></div></div>
+      <p class="gg-note">「놀이의발견 인플루언서」 시트의 <b>확정일정</b> 탭을 그대로 읽어요(10분마다 새로 읽음, [시트 다시 읽기]로 바로 반영). 성함·번호·메일은 대시보드로 가져오지 않습니다.
+        판매수량·거래액이 비어 있거나 「·」「재확인」인 칸은 합계에서 빠져요. 연도는 시트에 없어서 1월부터 차례로 보고, 월이 앞으로 돌아가면 다음 해로 셉니다.</p>
+    </div>
+
+    <!-- 크리에이터 섭외 (팀 공용 저장소: price-scraper /api/creators, 팀 키 필요) -->
+    <div class="section" id="sec-creator">
+      <div class="section-title"><span class="num">20</span>크리에이터 발굴·섭외</div>
+      <div id="crGate" class="cr-card cr-gate" hidden>
+        <h3>팀 키로 열기</h3>
+        <p class="cr-note">연락처·수수료율이 들어가는 데이터라 팀 공용 키가 있어야 보고 고칠 수 있어요. 키와 이름은 이 브라우저에만 저장됩니다(이름은 누가 바꿨는지 기록용).</p>
+        <div class="cr-f">
+          <label>팀 키<input id="crKey" type="password" autocomplete="off"></label>
+          <label>내 이름<input id="crMe" type="text" placeholder="예: 이인성"></label>
+        </div>
+        <div class="cr-msg" id="crGateMsg"></div>
+        <button class="btn" id="crGateBtn" type="button">열기</button>
+      </div>
+      <div id="crApp" hidden>
+        <div class="cr-sub" role="tablist">
+          <button type="button" data-p="dash" aria-selected="true">대시보드</button>
+          <button type="button" data-p="list">크리에이터 목록</button>
+          <button type="button" data-p="pipe">섭외 파이프라인</button>
+          <button type="button" data-p="found">일일 발굴 내역</button>
+          <button type="button" data-p="data">데이터 관리</button>
+          <span class="cr-note" id="crWho" style="margin-left:auto; align-self:center;"></span>
+        </div>
+        <div class="cr-pane" data-p="dash">
+          <div class="cr-kpis" id="crKpis"></div>
+          <div class="cr-grid">
+            <div class="cr-card"><h3>섭외 단계별</h3><div id="crStageBars"></div></div>
+            <div class="cr-card"><h3>다음 연락 예정 (7일 안)</h3><div class="cr-scroll" id="crDue"></div></div>
+          </div>
+          <div class="cr-card"><h3>최근 추가된 후보</h3><div class="cr-scroll" id="crRecent"></div></div>
+        </div>
+        <div class="cr-pane" data-p="list" hidden>
+          <div class="cr-bar">
+            <input id="crQ" type="search" placeholder="채널명·계정·세부분야 검색" style="min-width:200px;">
+            <select id="crFCat"><option value="">전체 카테고리</option><option value="travel">여행</option><option value="kids">육아</option><option value="미분류">미분류</option></select>
+            <select id="crFPlat"><option value="">전체 플랫폼</option><option value="instagram">인스타그램</option><option value="youtube">유튜브</option></select>
+            <select id="crFFol"><option value="0">팔로워 전체</option><option value="100000">10만+</option><option value="300000">30만+</option><option value="500000">50만+</option><option value="1000000">100만+</option></select>
+            <select id="crFGg"><option value="">공구 이력 전체</option><option value="y">공구 근거 있음</option><option value="n">근거 없음</option><option value="ours">우리와 진행함</option></select>
+            <select id="crFStage"><option value="">전체 단계</option></select>
+            <select id="crFPromo"><option value="">홍보 4단계 전체</option><option value="all">4단계 모두 확인</option><option value="unk">미확인 있음</option><option value="no">불가 있음</option></select>
+            <span class="cr-note" id="crListN"></span>
+            <button class="btn sp" id="crAddBtn" type="button">+ 후보 직접 추가</button>
+          </div>
+          <div class="cr-card"><div class="cr-scroll" id="crList"></div></div>
+          <p class="cr-note">정렬: 공동구매 근거가 확인된 계정 → 팔로워 많은 순. <span class="cr-unk">미확인</span> = 아직 확인하지 않은 값(추측해서 채우지 않음).</p>
+        </div>
+        <div class="cr-pane" data-p="pipe" hidden>
+          <div class="cr-pipe" id="crPipe"></div>
+          <p class="cr-note">카드 아래 선택 상자로 단계를 바꾸면 바로 저장되고 상세의 기록에 남아요. 카드를 누르면 상세가 열립니다.</p>
+        </div>
+        <div class="cr-pane" data-p="found" hidden>
+          <div class="cr-card">
+            <h3>지금 발굴하기</h3>
+            <div id="crRunBox"></div>
+            <div class="cr-msg" id="crRunMsg"></div>
+          </div>
+          <div class="cr-grid">
+            <div class="cr-card"><h3>날짜별</h3><div class="cr-scroll" id="crDays"></div></div>
+            <div class="cr-card"><h3 id="crDayTitle">날짜를 고르세요</h3><div class="cr-scroll" id="crDayRows"></div></div>
+          </div>
+          <p class="cr-note">새 계정은 그날 「신규」로, 이미 있는 계정은 덮어쓰지 않고 팔로워 수·최근 콘텐츠처럼 바뀌는 값만 확인 날짜와 함께 이력으로 쌓아 「갱신」으로 남겨요.</p>
+        </div>
+        <div class="cr-pane" data-p="data" hidden>
+          <div class="cr-grid">
+            <div class="cr-card">
+              <h3>CSV</h3>
+              <p class="cr-note">내보내기: 지금 목록 전체(연락처·수수료율 포함 — 밖으로 공유하지 마세요).<br>가져오기: 같은 머리글의 CSV. 새 계정은 추가하고, 있는 계정은 비어 있거나 미확인인 칸만 채워요(덮어쓰지 않음).</p>
+              <div class="cr-bar"><button class="btn" id="crCsvOut" type="button">CSV 내보내기</button><button class="btn" id="crCsvTpl" type="button">빈 양식 받기</button><label class="btn" style="cursor:pointer;">CSV 가져오기<input id="crCsvIn" type="file" accept=".csv,text/csv" hidden></label></div>
+              <div class="cr-msg" id="crCsvMsg"></div>
+            </div>
+            <div class="cr-card"><h3>연결 상태</h3><ul class="cr-setup cr-note" id="crSetup"></ul></div>
+          </div>
+          <div class="cr-card"><h3>이 화면이 하는 일과 하지 않는 일</h3><div class="cr-note" id="crHelp"></div></div>
+          <button class="btn" id="crLogout" type="button">이 브라우저에서 팀 키 지우기</button>
+        </div>
+      </div>
+      <div class="cr-drawer" id="crDrawer" hidden><div class="cr-dpanel" id="crDPanel"></div></div>
+    </div>
+
     <div class="section" id="sec-promo">
       <div class="section-title"><span class="num">13</span>프로모션 관리 (숙박 공구·브랜드기획전·특가)</div>
       <details class="pm-export" id="pmExport">
@@ -5496,7 +5656,7 @@ loadData();
     try {
       for (let i = 0; i < pks.length; i += 25) {
         btn.textContent = `확인 중… ${Math.min(i + 25, pks.length)}/${pks.length}곳`;
-        const j = await (await fetch(`https://price-scraper-iota.vercel.app/api/stale-recheck?ids=${pks.slice(i, i + 25).join(',')}`, { cache: 'no-store' })).json();
+        const j = await (await fetch(`https://price-scraper-iota.vercel.app/api/stale-skip?op=recheck&ids=${pks.slice(i, i + 25).join(',')}`, { cache: 'no-store' })).json();
         Object.assign(got, j.texts || {});
       }
       const gone = rows.filter((r) => typeof got[r.pk] === 'string' && got[r.pk] && !norm(got[r.pk]).includes(norm(r.line)));
@@ -5540,13 +5700,398 @@ loadData();
 })();
 </script>
 <script>
+// ── 마케팅 › 놀발 공구 이력 · 크리에이터 발굴·섭외 ──
+(() => {
+  const API = 'https://price-scraper-iota.vercel.app/api/creators';
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const won = (n) => Math.round(n || 0).toLocaleString('ko-KR');
+  const n0 = (s) => { const t = String(s ?? '').trim(); if (!t || /[^\d,.\s]/.test(t.replace(/원|명/g, ''))) return null; const v = +t.replace(/[^\d.]/g, ''); return Number.isFinite(v) ? v : null; };
+  const fol = (s) => { const t = String(s ?? '').trim(); const m = t.match(/^([\d.]+)\s*만/); if (m) return Math.round(+m[1] * 10000); return n0(t); };
+  const short = (n) => n == null ? '' : n >= 10000 ? (n / 10000).toFixed(n >= 100000 ? 0 : 1).replace(/\.0$/, '') + '만' : n.toLocaleString('ko-KR');
+  const today = () => { const d = new Date(Date.now() + 9 * 3600e3); return d.toISOString().slice(0, 10); };
+  const ls = { get(k) { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } }, set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} } };
+  const UNK = '<span class="cr-unk">미확인</span>';
+  const normName = (s) => String(s || '').replace(/\(.*?\)|（.*?）/g, '').replace(/\s+/g, '').toLowerCase();
+  const handleOf = (s) => { const m = String(s || '').match(/instagram\.com\/([A-Za-z0-9._]+)/); return m ? m[1].toLowerCase() : String(s || '').replace(/^@/, '').trim().toLowerCase(); };
+
+  // ═════════ 공구 이력 ═════════
+  let GG = null;
+  async function loadGG(refresh) {
+    $('ggNote').textContent = '시트 읽는 중…';
+    try {
+      const j = await (await fetch(`${API}?op=gonggu${refresh ? '&refresh=1' : ''}`, { cache: 'no-store' })).json();
+      if (!j.ok) throw new Error(j.error);
+      GG = j;
+      const years = [...new Set(j.rows.map((r) => r.연도))].sort().reverse();
+      const cur = String(new Date().getFullYear());
+      $('ggYear').innerHTML = `<option value="">전체 연도</option>` + years.map((y) => `<option${y === cur ? ' selected' : ''}>${y}</option>`).join('');
+      const months = [...new Set(j.rows.map((r) => r.월))].sort((a, b) => parseInt(a) - parseInt(b));
+      $('ggMonth').innerHTML = `<option value="">전체 월</option>` + months.map((m) => `<option>${m}</option>`).join('');
+      const cats = [...new Set(j.rows.map((r) => r.카테고리).filter(Boolean))];
+      $('ggCat').innerHTML = `<option value="">전체 카테고리</option>` + cats.map((c) => `<option>${esc(c)}</option>`).join('');
+      $('ggNote').textContent = `시트 읽은 시각 ${new Date(j.at).toLocaleString('ko-KR', { hour12: false })} · ${j.rows.length}건`;
+      renderGG();
+      if (CR) renderCR();
+    } catch (e) { $('ggNote').textContent = '시트를 못 읽었어요: ' + e.message; }
+  }
+  function ggRows() {
+    if (!GG) return [];
+    const y = $('ggYear').value, m = $('ggMonth').value, c = $('ggCat').value, q = $('ggQ').value.trim().toLowerCase();
+    return GG.rows.filter((r) => (!y || r.연도 === y) && (!m || r.월 === m) && (!c || r.카테고리 === c) && (!q || `${r.시설명} ${r.인플루언서}`.toLowerCase().includes(q)));
+  }
+  function renderGG() {
+    const rows = ggRows();
+    const qty = (r) => n0(r.판매수량) || 0, gmv = (r) => n0(r.거래액) || 0;
+    const T = rows.reduce((a, r) => ({ q: a.q + qty(r), g: a.g + gmv(r) }), { q: 0, g: 0 });
+    const infs = new Set(rows.map((r) => normName(r.인플루언서)));
+    const missing = rows.filter((r) => n0(r.거래액) == null).length;
+    $('ggKpis').innerHTML = [
+      ['공구 건수', rows.length + '건', missing ? `거래액 미기입 ${missing}건` : ''],
+      ['판매수량', won(T.q) + '개', ''],
+      ['거래액', won(T.g) + '원', rows.length - missing ? `건당 평균 ${won(T.g / (rows.length - missing))}원` : ''],
+      ['인플루언서', infs.size + '명', ''],
+    ].map(([l, v, s]) => `<div class="kpi"><div class="label">${l}</div><div class="value">${v}</div>${s ? `<div class="delta flat">${s}</div>` : ''}</div>`).join('');
+    const group = (key) => { const mp = new Map(); rows.forEach((r) => { const k = key(r); const g = mp.get(k) || { k, n: 0, q: 0, g: 0, last: '', fol: r.팔로워, cat: new Set() }; g.n++; g.q += qty(r); g.g += gmv(r); g.last = `${r.연도}.${r.월} ${r.시설명 || r.인플루언서}`; g.cat.add(r.카테고리); mp.set(k, g); }); return [...mp.values()].sort((a, b) => b.g - a.g || b.n - a.n); };
+    const tbl = (head, body, foot) => `<table><thead><tr>${head.map(([h, r]) => `<th${r ? ' class="r"' : ''}>${h}</th>`).join('')}</tr></thead><tbody>${body}</tbody>${foot ? `<tfoot>${foot}</tfoot>` : ''}</table>`;
+    const foot = (span) => `<tr><td colspan="${span}">합계</td><td class="r">${rows.length}</td><td class="r">${won(T.q)}</td><td class="r">${won(T.g)}</td></tr>`;
+    const bi = group((r) => r.인플루언서);
+    $('ggByInf').innerHTML = rows.length ? tbl([['인플루언서'], ['팔로워', 1], ['건수', 1], ['판매수량', 1], ['거래액', 1]],
+      bi.map((g) => `<tr><td class="wrap">${esc(g.k)}<br><small class="cr-unk">${esc([...g.cat].join('·'))}</small></td><td class="r">${esc(g.fol)}</td><td class="r">${g.n}</td><td class="r">${won(g.q)}</td><td class="r">${won(g.g)}</td></tr>`).join(''),
+      `<tr><td colspan="2">합계</td><td class="r">${rows.length}</td><td class="r">${won(T.q)}</td><td class="r">${won(T.g)}</td></tr>`) : '<p class="gg-note">조건에 맞는 공구가 없어요.</p>';
+    const bf = group((r) => r.시설명);
+    $('ggByFac').innerHTML = rows.length ? tbl([['시설'], ['건수', 1], ['판매수량', 1], ['거래액', 1]],
+      bf.map((g) => `<tr><td class="wrap">${esc(g.k)}</td><td class="r">${g.n}</td><td class="r">${won(g.q)}</td><td class="r">${won(g.g)}</td></tr>`).join(''), foot(1)) : '';
+    $('ggListN').textContent = `${rows.length}건`;
+    $('ggList').innerHTML = rows.length ? tbl([['연도·월'], ['공구일정'], ['카테고리'], ['소싱'], ['시설'], ['인플루언서'], ['팔로워', 1], ['게시글'], ['판매수량', 1], ['거래액', 1], ['비고']],
+      rows.map((r) => `<tr><td>${esc(r.연도)}.${esc(r.월)}</td><td>${esc(r.공구일정)}</td><td>${esc(r.카테고리)}</td><td>${esc(r['소싱 구분'])}</td><td class="wrap">${esc(r.시설명)}</td><td class="wrap">${esc(r.인플루언서)}${r.인스타계정 ? ` <a href="${esc(/^https?:/.test(r.인스타계정) ? r.인스타계정 : 'https://www.instagram.com/' + handleOf(r.인스타계정) + '/')}" target="_blank" rel="noopener">↗</a>` : ''}</td><td class="r">${esc(r.팔로워)}</td><td class="wrap">${esc(r['게시글발행 url'])}</td><td class="r">${esc(r.판매수량)}</td><td class="r">${esc(r.거래액)}</td><td class="wrap">${esc(r.비고)}</td></tr>`).join(''),
+      `<tr><td colspan="8">합계</td><td class="r">${won(T.q)}</td><td class="r">${won(T.g)}</td><td></td></tr>`) : '';
+  }
+  ['ggYear', 'ggMonth', 'ggCat'].forEach((id) => $(id).addEventListener('change', renderGG));
+  $('ggQ').addEventListener('input', renderGG);
+  $('ggReload').addEventListener('click', () => loadGG(true));
+
+  // ═════════ 크리에이터 ═════════
+  let CR = null; // { items, days, stages, setup, minFollowers }
+  let curPane = 'dash';
+  const CAT = { travel: '여행', kids: '육아', 미분류: '미분류' };
+  const PLAT = { instagram: '인스타그램', youtube: '유튜브' };
+  const PROMO = [['pre', '사전'], ['open', '오픈'], ['during', '판매 중'], ['close', '마감']];
+  const STAGES = ['컨택 예정', '제안 발송', '회신 대기', '협의 중', '확정', '콘텐츠 진행', '완료', '보류'];
+
+  async function api(method, body, query = '') {
+    const r = await fetch(API + query, { method, cache: 'no-store', headers: { 'content-type': 'application/json', 'x-team-key': ls.get('cr-key') }, body: body ? JSON.stringify({ by: ls.get('cr-me'), ...body }) : undefined });
+    return r.json();
+  }
+  function gate(msg, cls) {
+    $('crGate').hidden = false; $('crApp').hidden = true;
+    $('crKey').value = ''; $('crMe').value = ls.get('cr-me');
+    $('crGateMsg').className = 'cr-msg ' + (cls || 'err'); $('crGateMsg').textContent = msg || '';
+  }
+  async function loadCR() {
+    if (!ls.get('cr-key') || !ls.get('cr-me')) return gate('');
+    const j = await api('GET', null, '?op=list').catch((e) => ({ ok: false, error: e.message }));
+    if (!j.ok) {
+      if (j.code === 'bad_key') { ls.set('cr-key', ''); return gate('팀 키가 맞지 않아요.'); }
+      return gate(j.error || '불러오지 못했어요.');
+    }
+    CR = j;
+    $('crGate').hidden = true; $('crApp').hidden = false;
+    $('crWho').textContent = `${ls.get('cr-me')} 님으로 편집 중 · 후보 ${j.items.length}명`;
+    renderCR();
+  }
+  $('crGateBtn').addEventListener('click', () => {
+    const k = $('crKey').value.trim(), me = $('crMe').value.trim();
+    if (!k || !me) { $('crGateMsg').className = 'cr-msg err'; $('crGateMsg').textContent = '팀 키와 이름을 모두 넣어 주세요.'; return; }
+    ls.set('cr-key', k); ls.set('cr-me', me); loadCR();
+  });
+  $('crLogout').addEventListener('click', () => { ls.set('cr-key', ''); CR = null; gate('팀 키를 지웠어요.', 'ok'); });
+  document.querySelector('#sec-creator .cr-sub').addEventListener('click', (e) => {
+    const b = e.target.closest('button[data-p]'); if (!b) return;
+    curPane = b.dataset.p;
+    document.querySelectorAll('#sec-creator .cr-sub button').forEach((x) => x.setAttribute('aria-selected', x === b));
+    document.querySelectorAll('#sec-creator .cr-pane').forEach((p) => (p.hidden = p.dataset.p !== curPane));
+    renderCR();
+  });
+
+  // 우리와 진행한 공구(시트) 찾기: 인스타 계정 또는 이름이 같으면
+  function ourRows(c) {
+    if (!GG) return [];
+    const nm = normName(c.name), acc = String(c.account || '').toLowerCase();
+    return GG.rows.filter((r) => (r.인스타계정 && handleOf(r.인스타계정) === acc) || (nm && normName(r.인플루언서) && (normName(r.인플루언서) === nm || (nm.length >= 3 && normName(r.인플루언서).includes(nm)))));
+  }
+  const promoState = (c) => { const v = PROMO.map(([k]) => c.promo?.[k] || '미확인'); return v.includes('불가') ? 'no' : v.every((x) => x === '가능') ? 'all' : v.includes('미확인') ? 'unk' : 'mid'; };
+  const promoBadges = (c) => PROMO.map(([k, l]) => { const v = c.promo?.[k] || '미확인'; return `<span class="cr-badge ${v === '가능' ? 'ok' : v === '불가' ? 'no' : v === '협의 중' ? 'mid' : ''}" title="${l} 홍보: ${v}">${l}</span>`; }).join('');
+  const nameCell = (c) => `<b>${esc(c.name || c.account)}</b>${c.demo ? ' <span class="cr-badge demo">데모</span>' : ''}<br><small><span class="cr-badge">${c.platform === 'youtube' ? 'YT' : 'IG'}</span><a href="${esc(c.url)}" target="_blank" rel="noopener" onclick="event.stopPropagation()">@${esc(c.account)} ↗</a></small>`;
+  const folCell = (c) => c.followers != null ? `${short(c.followers)}<br><small class="cr-unk">${esc(c.followersAt || '')}</small>` : UNK;
+  const sorted = (arr) => arr.slice().sort((a, b) => ((b.gonggu || []).length > 0) - ((a.gonggu || []).length > 0) || (b.followers || 0) - (a.followers || 0));
+
+  function renderCR() {
+    if (!CR) return;
+    const items = CR.items;
+    if (curPane === 'dash') {
+      const comm = items.filter((c) => c.commission !== '' && c.commission != null);
+      const avg = comm.length ? comm.reduce((s, c) => s + +c.commission, 0) / comm.length : null;
+      $('crKpis').innerHTML = [
+        ['전체 후보', items.length + '명', items.filter((c) => c.demo).length ? `데모 ${items.filter((c) => c.demo).length}명 포함` : ''],
+        ['여행', items.filter((c) => c.category === 'travel').length + '명', ''],
+        ['육아', items.filter((c) => c.category === 'kids').length + '명', ''],
+        ['공구 근거 확인', items.filter((c) => (c.gonggu || []).length).length + '명', ''],
+        ['확정·진행·완료', items.filter((c) => ['확정', '콘텐츠 진행', '완료'].includes(c.stage)).length + '명', ''],
+        ['평균 수수료율', avg == null ? '미확인' : avg.toFixed(1) + '%', comm.length ? `입력된 ${comm.length}명 기준` : ''],
+      ].map(([l, v, s]) => `<div class="kpi"><div class="label">${l}</div><div class="value">${v}</div>${s ? `<div class="delta flat">${s}</div>` : ''}</div>`).join('');
+      const max = Math.max(1, ...STAGES.map((s) => items.filter((c) => c.stage === s).length));
+      $('crStageBars').innerHTML = STAGES.map((s) => { const n = items.filter((c) => c.stage === s).length; return `<div style="display:flex; align-items:center; gap:8px; margin:6px 0; font-size:13px;"><span style="width:80px; color:var(--sub);">${s}</span><span style="flex:1; background:var(--panel-2); border-radius:4px; height:14px;"><span style="display:block; height:14px; border-radius:4px; background:var(--teal); width:${(n / max) * 100}%"></span></span><b style="width:30px; text-align:right;">${n}</b></div>`; }).join('');
+      const lim = new Date(Date.now() + 9 * 3600e3 + 7 * 864e5).toISOString().slice(0, 10);
+      const due = items.filter((c) => c.nextContact && c.nextContact <= lim && !['완료'].includes(c.stage)).sort((a, b) => a.nextContact.localeCompare(b.nextContact));
+      $('crDue').innerHTML = due.length ? listTable(due, ['name', 'stage', 'next']) : '<p class="cr-note">7일 안에 연락할 후보가 없어요.</p>';
+      const rec = items.slice().sort((a, b) => (b.discoveredAt || '').localeCompare(a.discoveredAt || '') || (b.createdAt || '').localeCompare(a.createdAt || '')).slice(0, 12);
+      $('crRecent').innerHTML = rec.length ? listTable(rec, ['name', 'cat', 'fol', 'gg', 'found', 'src']) : emptyHelp();
+    }
+    if (curPane === 'list') {
+      const sel = $('crFStage'); if (sel.options.length < 2) sel.innerHTML += STAGES.map((s) => `<option>${s}</option>`).join('');
+      const q = $('crQ').value.trim().toLowerCase(), fc = $('crFCat').value, fp = $('crFPlat').value, ff = +$('crFFol').value, fg = $('crFGg').value, fs = $('crFStage').value, fpr = $('crFPromo').value;
+      const rows = sorted(items.filter((c) => (!q || `${c.name} ${c.account} ${c.subfield}`.toLowerCase().includes(q)) && (!fc || c.category === fc) && (!fp || c.platform === fp) && (!ff || (c.followers || 0) >= ff)
+        && (!fg || (fg === 'y' ? (c.gonggu || []).length : fg === 'n' ? !(c.gonggu || []).length : ourRows(c).length || c.pastCollab)) && (!fs || c.stage === fs) && (!fpr || promoState(c) === fpr || (fpr === 'unk' && promoState(c) === 'unk'))));
+      $('crListN').textContent = `${rows.length}명`;
+      $('crList').innerHTML = rows.length ? listTable(rows, ['name', 'cat', 'fol', 'gg', 'ours', 'stage', 'promo', 'next', 'ref']) : (items.length ? '<p class="cr-note">조건에 맞는 후보가 없어요.</p>' : emptyHelp());
+    }
+    if (curPane === 'pipe') {
+      $('crPipe').innerHTML = STAGES.map((s) => { const cs = sorted(items.filter((c) => c.stage === s)); return `<div class="cr-col"><h4>${s}<span class="cr-unk">${cs.length}</span></h4>${cs.map((c) => `<div class="cr-pc" data-id="${esc(c.id)}"><b>${esc(c.name || c.account)}</b><span class="cr-unk">${c.platform === 'youtube' ? 'YT' : 'IG'} · ${c.followers != null ? short(c.followers) : '미확인'} · ${CAT[c.category] || ''}</span>${c.nextContact ? `<div>다음 연락 ${esc(c.nextContact)}</div>` : ''}${c.nextAction ? `<div class="cr-unk">${esc(c.nextAction)}</div>` : ''}<select data-move="${esc(c.id)}">${STAGES.map((x) => `<option${x === s ? ' selected' : ''}>${x}</option>`).join('')}</select></div>`).join('')}</div>`; }).join('');
+    }
+    if (curPane === 'found') renderFound();
+    if (curPane === 'data') renderData();
+  }
+  function emptyHelp() {
+    return `<p class="cr-note">아직 후보가 없어요. <b>일일 발굴 내역 › 지금 발굴하기</b>에서 유튜브 발굴을 돌리거나, 공개 자료(출처 URL)를 보고 <b>후보 직접 추가</b>로 넣어 주세요. 확인되지 않은 예시 후보는 넣지 않았습니다.</p>`;
+  }
+  function listTable(rows, cols) {
+    const H = { name: '채널', cat: '카테고리', fol: '팔로워·확인일', gg: '공구 근거', ours: '우리 협업', stage: '단계', promo: '홍보 4단계', next: '다음 연락', ref: '최근 콘텐츠', found: '발견일', src: '출처' };
+    const C = {
+      name: (c) => `<td class="wrap">${nameCell(c)}</td>`,
+      cat: (c) => `<td>${CAT[c.category] || '미분류'}${c.subfield ? `<br><small class="cr-unk">${esc(c.subfield)}</small>` : ''}</td>`,
+      fol: (c) => `<td class="r">${folCell(c)}</td>`,
+      gg: (c) => `<td class="r">${(c.gonggu || []).length ? `<span class="cr-badge ok">${c.gonggu.length}건</span>` : UNK}</td>`,
+      ours: (c) => { const o = ourRows(c); return `<td>${o.length ? `<span class="cr-badge ok">${o.length}회</span>` : c.pastCollab ? '<span class="cr-badge">메모</span>' : '-'}</td>`; },
+      stage: (c) => `<td>${esc(c.stage)}</td>`,
+      promo: (c) => `<td>${promoBadges(c)}</td>`,
+      next: (c) => `<td>${esc(c.nextContact || '-')}${c.nextAction ? `<br><small class="cr-unk">${esc(c.nextAction)}</small>` : ''}</td>`,
+      ref: (c) => { const r = (c.refs || [])[0]; return `<td class="wrap">${r ? `<a href="${esc(r.url)}" target="_blank" rel="noopener" onclick="event.stopPropagation()">${esc((r.title || r.url).slice(0, 40))} ↗</a>` : UNK}</td>`; },
+      found: (c) => `<td>${esc(c.discoveredAt || '')}</td>`,
+      src: (c) => { const s = (c.sources || [])[0]; return `<td class="wrap">${s ? `<a href="${esc(s.url)}" target="_blank" rel="noopener" onclick="event.stopPropagation()">${esc(s.note || '출처')} ↗</a>` : UNK}</td>`; },
+    };
+    return `<table><thead><tr>${cols.map((k) => `<th${k === 'fol' || k === 'gg' ? ' class="r"' : ''}>${H[k]}</th>`).join('')}</tr></thead><tbody>${rows.map((c) => `<tr class="click" data-id="${esc(c.id)}">${cols.map((k) => C[k](c)).join('')}</tr>`).join('')}</tbody></table>`;
+  }
+  ['crQ'].forEach((id) => $(id).addEventListener('input', renderCR));
+  ['crFCat', 'crFPlat', 'crFFol', 'crFGg', 'crFStage', 'crFPromo'].forEach((id) => $(id).addEventListener('change', renderCR));
+  $('sec-creator').addEventListener('click', (e) => {
+    if (e.target.closest('select,a,input,button,textarea,#crDrawer,[data-day]')) return;
+    const t = e.target.closest('[data-id]'); if (t && CR) openDetail(t.dataset.id);
+  });
+  $('crPipe').addEventListener('change', async (e) => {
+    const s = e.target.closest('select[data-move]'); if (!s) return;
+    const j = await api('POST', { action: 'save', id: s.dataset.move, patch: { stage: s.value } });
+    if (j.ok) { replaceItem(j.item); renderCR(); } else alert(j.error);
+  });
+  function replaceItem(it) { const i = CR.items.findIndex((x) => x.id === it.id); if (i >= 0) CR.items[i] = it; else CR.items.push(it); }
+
+  // ── 상세 ──
+  function openDetail(id) {
+    const c = CR.items.find((x) => x.id === id); if (!c) return;
+    const o = ourRows(c);
+    const sel = (name, opts, v) => `<select data-k="${name}">${opts.map(([val, l]) => `<option value="${esc(val)}"${val === v ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select>`;
+    const camps = (c.campaigns || []);
+    const campHtml = (cp, i) => `<div class="cr-camp" data-ci="${i}"><div class="cr-f"><label>캠페인<input data-c="name" value="${esc(cp.name)}" placeholder="예: 12월 오크밸리 공구"></label><label>기간<input data-c="period" value="${esc(cp.period)}" placeholder="예: 12/8-12/11"></label></div>
+      <table style="width:100%; margin-top:6px;"><thead><tr><th></th><th>약속 횟수</th><th>게시 형식</th><th>합의 내용</th></tr></thead><tbody>${PROMO.map(([k, l]) => `<tr><td style="white-space:nowrap; font-size:12px;">${l}</td><td><input data-s="${k}.count" value="${esc(cp.steps?.[k]?.count)}"></td><td><input data-s="${k}.format" value="${esc(cp.steps?.[k]?.format)}" placeholder="피드·릴스·스토리 등"></td><td><input data-s="${k}.agreed" value="${esc(cp.steps?.[k]?.agreed)}"></td></tr>`).join('')}</tbody></table>
+      <label class="cr-f" style="display:block; margin-top:6px;"><input data-c="note" value="${esc(cp.note)}" placeholder="협의 메모" style="width:100%;"></label><button type="button" class="btn" data-delcamp="${i}" style="margin-top:6px;">이 캠페인 지우기</button></div>`;
+    $('crDPanel').innerHTML = `
+      <div class="cr-dhead"><div><h2>${esc(c.name || c.account)} ${c.demo ? '<span class="cr-badge demo">데모</span>' : ''}</h2>
+        <div class="cr-note">${PLAT[c.platform]} · <a href="${esc(c.url)}" target="_blank" rel="noopener">${esc(c.url)} ↗</a><br>발견 ${esc(c.discoveredAt)} (${esc(c.discoveredBy)}) · 마지막 수정 ${esc((c.updatedAt || '').slice(0, 10))} ${esc(c.updatedBy || '')}</div></div>
+        <button class="btn" type="button" id="crClose">닫기</button></div>
+      <div class="cr-card"><h3>팔로워·구독자</h3>
+        <div style="font-size:20px; font-weight:700;">${c.followers != null ? c.followers.toLocaleString('ko-KR') + '명' : '미확인'}</div>
+        <div class="cr-note">확인 ${esc(c.followersAt || '-')} · 출처 ${esc(c.followersSrc || '-')}${(c.followers || 0) < (CR.minFollowers || 100000) && c.followers != null ? ' · <b style="color:#c24a4a">10만 미만</b>' : ''}</div>
+        ${(c.history || []).length > 1 ? `<ul class="cr-list">${c.history.slice().reverse().map((h) => `<li>${esc(h.at)} · ${Number(h.followers).toLocaleString('ko-KR')} <small>${esc(h.src)}</small></li>`).join('')}</ul>` : ''}</div>
+      <div class="cr-card"><h3>공동구매 이력과 근거 (공개 자료)</h3>
+        ${(c.gonggu || []).length ? `<ul class="cr-list">${c.gonggu.map((g) => `<li><b>${esc(g.product)}</b> ${g.period ? `· ${esc(g.period)}` : ''} ${g.result ? `· 성과 ${esc(g.result)}` : ''}<br><a href="${esc(g.evidence)}" target="_blank" rel="noopener">${esc(g.evidence)} ↗</a> <small>${esc(g.src)} · 확인 ${esc(g.at)}</small></li>`).join('')}</ul>` : `<p class="cr-note">확인된 공동구매 근거 없음(${UNK})</p>`}
+        <details><summary class="cr-note" style="cursor:pointer;">근거 추가</summary><div class="cr-f" style="margin-top:8px;"><label>상품<input id="crAgP"></label><label>기간<input id="crAgD"></label><label>성과(공개된 경우)<input id="crAgR"></label><label>근거 URL<input id="crAgU" placeholder="https://"></label></div></details></div>
+      <div class="cr-card"><h3>최근 콘텐츠 레퍼런스</h3>
+        ${(c.refs || []).length ? `<ul class="cr-list">${c.refs.map((r) => `<li><a href="${esc(r.url)}" target="_blank" rel="noopener">${esc(r.title || r.url)} ↗</a> <small>${esc(r.date || '')} · ${esc(r.src)} · 확인 ${esc(r.at)}</small></li>`).join('')}</ul>` : `<p class="cr-note">${UNK}</p>`}
+        <details><summary class="cr-note" style="cursor:pointer;">레퍼런스 추가</summary><div class="cr-f" style="margin-top:8px;"><label>제목<input id="crArT"></label><label>URL<input id="crArU" placeholder="https://"></label></div></details></div>
+      <div class="cr-card"><h3>출처</h3>
+        <ul class="cr-list">${(c.sources || []).map((s) => `<li><a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.note || s.url)} ↗</a> <small>확인 ${esc(s.at)}</small></li>`).join('') || `<li>${UNK}</li>`}</ul>
+        <details><summary class="cr-note" style="cursor:pointer;">출처 추가</summary><div class="cr-f" style="margin-top:8px;"><label>설명<input id="crAsN"></label><label>URL<input id="crAsU" placeholder="https://"></label></div></details></div>
+      <div class="cr-card"><h3>기본 정보·섭외</h3><div class="cr-f">
+        <label>채널명<input data-k="name" value="${esc(c.name)}"></label>
+        <label>카테고리${sel('category', [['travel', '여행'], ['kids', '육아'], ['미분류', '미분류']], c.category)}</label>
+        <label>세부 분야<input data-k="subfield" value="${esc(c.subfield)}" placeholder="숙소·호텔·입장권 / 육아용품·키즈체험 등"></label>
+        <label>팔로워 직접 수정(확인한 경우만)<input data-k="followers" value="${c.followers ?? ''}" inputmode="numeric"></label>
+        <label>연락처<input data-k="contact" value="${esc(c.contact)}" placeholder="미확인"></label>
+        <label>수수료율(%)<input data-k="commission" value="${esc(c.commission)}" placeholder="미확인" inputmode="decimal"></label>
+        <label>섭외 단계${sel('stage', STAGES.map((s) => [s, s]), c.stage)}</label>
+        <label>다음 연락일<input type="date" data-k="nextContact" value="${esc(c.nextContact)}"></label>
+        <label class="full">다음 액션<input data-k="nextAction" value="${esc(c.nextAction)}"></label>
+        <label class="full">우리와 진행한 협업(메모)<textarea data-k="pastCollab" placeholder="미확인">${esc(c.pastCollab)}</textarea></label>
+      </div>
+      ${o.length ? `<div class="cr-note" style="margin-top:8px;"><b>공구 이력 시트에서 찾은 협업 ${o.length}회</b><ul class="cr-list">${o.map((r) => `<li>${esc(r.연도)}.${esc(r.월)} ${esc(r.공구일정)} · ${esc(r.시설명)} · 판매 ${esc(r.판매수량 || '-')} · 거래액 ${esc(r.거래액 || '-')}</li>`).join('')}</ul></div>` : ''}</div>
+      <div class="cr-card"><h3>홍보 4단계 가능 여부</h3><div class="cr-promo">${PROMO.map(([k, l]) => `<label class="cr-f" style="display:flex; flex-direction:column; gap:4px; font-size:12px; color:var(--sub); font-weight:600;">${l} 홍보${sel('promo.' + k, ['미확인', '가능', '불가', '협의 중'].map((v) => [v, v]), c.promo?.[k] || '미확인')}</label>`).join('')}</div>
+        <h3 style="margin-top:14px;">캠페인별 약속(횟수·형식은 캠페인마다 협의)</h3><div id="crCamps">${camps.map(campHtml).join('')}</div><button class="btn" type="button" id="crAddCamp">+ 캠페인 추가</button></div>
+      <div class="cr-card"><h3>메모·기록</h3><textarea id="crNote" placeholder="협의 내용, 회신 등 (저장하면 기록에 남아요)" style="width:100%; min-height:70px; border:1px solid var(--line); border-radius:8px; padding:8px; font:inherit;"></textarea>
+        <ul class="cr-list">${(c.notes || []).slice().reverse().map((n) => `<li>${esc(n.text)}<br><small>${esc(new Date(n.at).toLocaleString('ko-KR', { hour12: false }))} · ${esc(n.by)}</small></li>`).join('') || '<li class="cr-unk">기록 없음</li>'}</ul></div>
+      <div class="cr-msg" id="crDMsg"></div>
+      <div style="display:flex; gap:8px; flex-wrap:wrap;"><button class="btn" type="button" id="crSave">저장</button><button class="btn" type="button" id="crDel" style="margin-left:auto;">후보 삭제</button></div>`;
+    $('crDrawer').hidden = false;
+    $('crClose').onclick = () => ($('crDrawer').hidden = true);
+    $('crAddCamp').onclick = () => { const box = $('crCamps'); const d = document.createElement('div'); d.innerHTML = campHtml({}, box.children.length); box.appendChild(d.firstElementChild); };
+    $('crCamps').onclick = (e) => { const b = e.target.closest('[data-delcamp]'); if (b) b.closest('.cr-camp').remove(); };
+    $('crSave').onclick = () => saveDetail(c);
+    $('crDel').onclick = async () => { if (!confirm(`${c.name || c.account} 후보를 지울까요? 되돌릴 수 없어요.`)) return; const j = await api('POST', { action: 'delete', ids: [c.id] }); if (j.ok) { CR.items = CR.items.filter((x) => x.id !== c.id); $('crDrawer').hidden = true; renderCR(); } else alert(j.error); };
+  }
+  $('crDrawer').addEventListener('click', (e) => { if (e.target.id === 'crDrawer') $('crDrawer').hidden = true; });
+  async function saveDetail(c) {
+    const P = $('crDPanel'); const patch = { promo: {} };
+    P.querySelectorAll('[data-k]').forEach((el) => { const k = el.dataset.k; if (k.startsWith('promo.')) patch.promo[k.slice(6)] = el.value; else if (k === 'followers') { if (el.value.trim() !== String(c.followers ?? '')) patch.followers = el.value; } else patch[k] = el.value; });
+    patch.campaigns = [...P.querySelectorAll('.cr-camp')].map((box) => { const cp = { steps: {} }; box.querySelectorAll('[data-c]').forEach((el) => (cp[el.dataset.c] = el.value)); box.querySelectorAll('[data-s]').forEach((el) => { const [k, f] = el.dataset.s.split('.'); (cp.steps[k] ||= {})[f] = el.value; }); return cp; }).filter((cp) => cp.name || cp.period || Object.values(cp.steps).some((s) => Object.values(s).some(Boolean)));
+    const v = (id) => ($(id) ? $(id).value.trim() : '');
+    if (v('crAgU')) patch.addGonggu = [{ product: v('crAgP'), period: v('crAgD'), result: v('crAgR'), evidence: v('crAgU') }];
+    if (v('crArU')) patch.addRefs = [{ title: v('crArT'), url: v('crArU') }];
+    if (v('crAsU')) patch.addSources = [{ note: v('crAsN'), url: v('crAsU') }];
+    if ([v('crAgU'), v('crArU'), v('crAsU')].some((u) => u && !/^https?:\/\//.test(u))) { $('crDMsg').className = 'cr-msg err'; $('crDMsg').textContent = 'URL 은 https:// 로 시작해야 해요.'; return; }
+    $('crDMsg').className = 'cr-msg'; $('crDMsg').textContent = '저장 중…';
+    const j = await api('POST', { action: 'save', id: c.id, patch, note: $('crNote').value.trim() });
+    if (!j.ok) { $('crDMsg').className = 'cr-msg err'; $('crDMsg').textContent = j.error; return; }
+    replaceItem(j.item); renderCR(); openDetail(c.id);
+    $('crDMsg').className = 'cr-msg ok'; $('crDMsg').textContent = '저장했어요.';
+  }
+
+  // ── 직접 추가 ──
+  $('crAddBtn').addEventListener('click', () => {
+    $('crDPanel').innerHTML = `<div class="cr-dhead"><h2>후보 직접 추가</h2><button class="btn" type="button" id="crClose">닫기</button></div>
+      <div class="cr-card"><p class="cr-note">공개된 자료에서 확인한 것만 넣어 주세요. 모르는 칸은 비워 두면 「미확인」으로 남아요. 같은 플랫폼·계정이 이미 있으면 새로 만들지 않고 확인한 값만 이력으로 더해요.</p>
+      <div class="cr-f">
+        <label>플랫폼<select id="caP"><option value="instagram">인스타그램</option><option value="youtube">유튜브</option></select></label>
+        <label>계정 URL<input id="caU" placeholder="https://www.instagram.com/계정/"></label>
+        <label>채널명<input id="caN"></label>
+        <label>카테고리<select id="caC"><option value="travel">여행</option><option value="kids">육아</option><option value="미분류">미분류</option></select></label>
+        <label>팔로워/구독자(확인한 경우)<input id="caF" inputmode="numeric"></label>
+        <label>수치 확인 출처<input id="caFS" placeholder="예: 공개 프로필 화면"></label>
+        <label>발견 출처 설명<input id="caSN" placeholder="예: 공동구매 후기 기사"></label>
+        <label>발견 출처 URL<input id="caSU" placeholder="https://"></label>
+        <label>공구 근거 URL(있으면)<input id="caGU" placeholder="https://"></label>
+        <label>공구 상품·기간<input id="caGP"></label>
+        <label class="full"><span><input type="checkbox" id="caDemo"> 데모(연습용) 데이터로 표시</span></label>
+      </div><div class="cr-msg" id="caMsg"></div><button class="btn" type="button" id="caGo">추가</button></div>`;
+    $('crDrawer').hidden = false;
+    $('crClose').onclick = () => ($('crDrawer').hidden = true);
+    $('caGo').onclick = async () => {
+      const g = (id) => $(id).value.trim();
+      if (!/^https?:\/\//.test(g('caU'))) { $('caMsg').className = 'cr-msg err'; $('caMsg').textContent = '계정 URL 을 넣어 주세요.'; return; }
+      if (!g('caSU')) { $('caMsg').className = 'cr-msg err'; $('caMsg').textContent = '어디서 찾았는지 출처 URL 을 넣어 주세요.'; return; }
+      const item = { platform: g('caP'), url: g('caU'), name: g('caN'), category: g('caC'), followers: g('caF'), followersSrc: g('caF') ? (g('caFS') || `수동 확인 (${ls.get('cr-me')})`) : '', sources: [{ url: g('caSU'), note: g('caSN') || '직접 추가' }], demo: $('caDemo').checked };
+      if (g('caGU')) item.gonggu = [{ product: g('caGP'), evidence: g('caGU'), src: `수동 (${ls.get('cr-me')})` }];
+      const j = await api('POST', { action: 'discover', items: [item], src: '직접 추가' });
+      if (!j.ok) { $('caMsg').className = 'cr-msg err'; $('caMsg').textContent = j.error; return; }
+      $('caMsg').className = 'cr-msg ok'; $('caMsg').textContent = j.added ? '추가했어요.' : j.updated ? '이미 있는 계정이라 확인한 값만 더했어요.' : '바뀐 내용이 없어요(이미 있는 계정).';
+      await loadCR();
+    };
+  });
+
+  // ── 일일 발굴 ──
+  function renderFound() {
+    const st = CR.setup || {};
+    $('crRunBox').innerHTML = `
+      <div class="cr-bar"><button class="btn" type="button" id="crRunYt"${st.youtube ? '' : ' disabled'}>유튜브 발굴 실행 (여행·육아 키워드)</button>
+        <span class="cr-note">${st.youtube ? 'YouTube Data API 로 채널 검색 → 구독자 10만+ → 최근 영상 20개에서 공구 표현을 찾아 근거로 저장' : 'YOUTUBE_API_KEY 설정 전이라 실행할 수 없어요(데이터 관리 › 연결 상태 참고)'}</span></div>
+      <div class="cr-bar"><input id="crIgH" placeholder="인스타 계정명들 (쉼표로)" style="min-width:260px;"><select id="crIgC"><option value="travel">여행</option><option value="kids">육아</option></select><button class="btn" type="button" id="crRunIg"${st.instagram ? '' : ' disabled'}>인스타 공개 수치 확인</button>
+        <span class="cr-note">${st.instagram ? 'Instagram Graph API(business_discovery)로 팔로워·최근 게시물 확인' : 'IG_USER_ID·IG_ACCESS_TOKEN 설정 전'}</span></div>
+      <p class="cr-note">매일 아침 자동 발굴(예약 작업)은 이 두 가지와 공개 웹 검색 결과(출처 URL이 있는 것만)를 합쳐서 넣어요. 설정 전에는 자동으로 들어오는 후보가 없습니다.</p>`;
+    const msg = (t, c) => { $('crRunMsg').className = 'cr-msg ' + (c || ''); $('crRunMsg').textContent = t; };
+    if ($('crRunYt')) $('crRunYt').onclick = async () => { msg('유튜브 발굴 중… (30초쯤)'); const j = await api('POST', { action: 'discover-youtube' }); if (!j.ok) return msg(j.error, 'err'); msg(`키워드 ${j.searched}개 · 채널 ${j.channels}개 확인 → 10만+ ${j.qualified}개 · 신규 ${j.added} · 갱신 ${j.updated}`, 'ok'); loadCR(); };
+    if ($('crRunIg')) $('crRunIg').onclick = async () => { const hs = $('crIgH').value.split(/[,\s]+/).filter(Boolean); if (!hs.length) return msg('계정명을 넣어 주세요.', 'err'); msg('확인 중…'); const j = await api('POST', { action: 'ig-lookup', handles: hs, category: $('crIgC').value }); if (!j.ok) return msg(j.error, 'err'); msg(`신규 ${j.added} · 갱신 ${j.updated}${j.errors?.length ? ` · 확인 못 함: ${j.errors.map((e) => e.handle + '(' + e.error + ')').join(', ')}` : ''}`, 'ok'); loadCR(); };
+    const days = CR.days || [];
+    $('crDays').innerHTML = days.length ? `<table><thead><tr><th>날짜</th><th class="r">신규</th><th class="r">갱신</th></tr></thead><tbody>${days.map((d) => `<tr class="click" data-day="${esc(d.date)}"><td>${esc(d.date)}</td><td class="r">${d.added}</td><td class="r">${d.updated}</td></tr>`).join('')}</tbody></table>` : '<p class="cr-note">아직 발굴 기록이 없어요.</p>';
+  }
+  $('crDays').addEventListener('click', async (e) => {
+    const t = e.target.closest('[data-day]'); if (!t) return;
+    e.stopPropagation();
+    $('crDayTitle').textContent = `${t.dataset.day} 발굴 내역`;
+    $('crDayRows').innerHTML = '<p class="cr-note">불러오는 중…</p>';
+    const j = await api('GET', null, `?op=day&date=${t.dataset.day}`);
+    if (!j.ok) { $('crDayRows').innerHTML = `<p class="cr-msg err">${esc(j.error)}</p>`; return; }
+    const by = Object.fromEntries(CR.items.map((c) => [c.id, c]));
+    $('crDayRows').innerHTML = `<table><thead><tr><th>구분</th><th>채널</th><th>출처</th><th>누가</th></tr></thead><tbody>${j.rows.sort((a, b) => (a.kind > b.kind ? 1 : -1)).map((r) => { const c = by[r.id]; return `<tr class="click" data-id="${esc(r.id)}"><td><span class="cr-badge ${r.kind === 'new' ? 'ok' : ''}">${r.kind === 'new' ? '신규' : '갱신'}</span></td><td class="wrap">${c ? nameCell(c) : esc(r.id) + ' <small class="cr-unk">(삭제됨)</small>'}</td><td class="wrap">${r.url ? `<a href="${esc(r.url)}" target="_blank" rel="noopener" onclick="event.stopPropagation()">${esc(r.src || '출처')} ↗</a>` : esc(r.src)}</td><td>${esc(r.by)}</td></tr>`; }).join('')}</tbody></table>`;
+  });
+
+  // ── 데이터 관리 ──
+  const CSV_COLS = ['플랫폼', '계정', '계정URL', '채널명', '카테고리', '세부분야', '팔로워', '수치확인일', '수치출처', '공구근거URL', '공구상품', '출처URL', '출처설명', '연락처', '수수료율', '과거협업', '섭외단계', '다음연락일', '다음액션', '사전홍보', '오픈홍보', '판매중홍보', '마감홍보', '발견일', '데모'];
+  function renderData() {
+    const st = CR.setup || {};
+    $('crSetup').innerHTML = `<li>팀 키(TEAM_KEY): <b style="color:#0f8f84">연결됨</b></li>
+      <li>유튜브(YOUTUBE_API_KEY): ${st.youtube ? '<b style="color:#0f8f84">연결됨</b>' : '<b style="color:#c24a4a">설정 필요</b> — Google Cloud 콘솔에서 YouTube Data API v3 를 켜고 API 키를 만들어 Vercel 환경변수에 넣기'}</li>
+      <li>인스타그램(IG_USER_ID·IG_ACCESS_TOKEN): ${st.instagram ? '<b style="color:#0f8f84">연결됨</b>' : '<b style="color:#c24a4a">설정 필요</b> — 회사 인스타를 비즈니스 계정으로 바꿔 페이스북 페이지에 연결 → Meta 개발자 앱에서 장기 토큰 발급 → Vercel 환경변수에 넣기'}</li>`;
+    $('crHelp').innerHTML = `<ul class="cr-setup">
+      <li><b>하는 일</b>: 공식 API(YouTube Data API, Instagram Graph API)와 공개 웹 자료로 후보를 찾고, 플랫폼+계정 ID로 중복 없이 날짜별로 쌓아요. 팔로워 수·최근 콘텐츠는 확인 날짜와 출처를 함께 남기고, 바뀌면 이력으로 더해요.</li>
+      <li><b>하지 않는 일</b>: 로그인 우회, 비공개 정보 접근, 비공식 대량 스크래핑. 연락처·과거 협업·수수료율·홍보 4단계 가능 여부는 추측해서 채우지 않고 「미확인」으로 둬요.</li>
+      <li><b>인스타그램 한계</b>: 공식 API로는 키워드로 새 계정을 검색할 수 없어서, 공개 웹 검색에서 찾은 계정명을 business_discovery 로 확인해요(비즈니스·크리에이터 계정만 조회됨). 개인 계정은 수치가 「미확인」으로 남아요.</li>
+      <li><b>팀 사용</b>: 데이터는 서버(Upstash Redis)에 저장돼 팀이 같이 봐요. 로그인은 팀 공용 키 + 이름 방식이라, 누가 바꿨는지는 입력한 이름으로 남아요(개인별 계정 로그인이 필요하면 Google 로그인으로 바꿀 수 있어요).</li></ul>`;
+  }
+  const csvQ = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+  function download(name, text) {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob(['﻿' + text], { type: 'text/csv;charset=utf-8' }));
+    a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  }
+  $('crCsvOut').addEventListener('click', () => {
+    const rows = CR.items.map((c) => [PLAT[c.platform], c.account, c.url, c.name, CAT[c.category], c.subfield, c.followers ?? '', c.followersAt, c.followersSrc, (c.gonggu || []).map((g) => g.evidence).join(' | '), (c.gonggu || []).map((g) => g.product).join(' | '), (c.sources || []).map((s) => s.url).join(' | '), (c.sources || []).map((s) => s.note).join(' | '), c.contact, c.commission, c.pastCollab, c.stage, c.nextContact, c.nextAction, ...PROMO.map(([k]) => c.promo?.[k] || '미확인'), c.discoveredAt, c.demo ? 'Y' : '']);
+    download(`크리에이터_${today().replace(/-/g, '')}.csv`, [CSV_COLS, ...rows].map((r) => r.map(csvQ).join(',')).join('\r\n'));
+  });
+  $('crCsvTpl').addEventListener('click', () => download('크리에이터_양식.csv', CSV_COLS.map(csvQ).join(',') + '\r\n' + csvQ('인스타그램') + ',' + csvQ('계정명') + ',' + csvQ('https://www.instagram.com/계정명/')));
+  function parseCsv(text) {
+    const rows = []; let row = [], cell = '', q = false;
+    for (let i = 0; i < text.length; i++) { const ch = text[i]; if (q) { if (ch === '"') { if (text[i + 1] === '"') { cell += '"'; i++; } else q = false; } else cell += ch; } else if (ch === '"') q = true; else if (ch === ',') { row.push(cell); cell = ''; } else if (ch === '\n') { row.push(cell); rows.push(row); row = []; cell = ''; } else if (ch !== '\r') cell += ch; }
+    if (cell || row.length) { row.push(cell); rows.push(row); }
+    return rows;
+  }
+  $('crCsvIn').addEventListener('change', async (e) => {
+    const f = e.target.files[0]; if (!f) return;
+    const rows = parseCsv((await f.text()).replace(/^﻿/, '')); e.target.value = '';
+    const H = rows[0].map((h) => h.trim()); const ix = (h) => H.indexOf(h);
+    const g = (r, h) => (ix(h) >= 0 ? (r[ix(h)] || '').trim() : '');
+    const PV = (v) => (['가능', '불가', '협의 중'].includes(v) ? v : '미확인');
+    const items = rows.slice(1).filter((r) => r.some((x) => x.trim())).map((r) => {
+      const srcU = g(r, '출처URL').split('|').map((s) => s.trim()).filter(Boolean), srcN = g(r, '출처설명').split('|').map((s) => s.trim());
+      const ggU = g(r, '공구근거URL').split('|').map((s) => s.trim()).filter(Boolean), ggP = g(r, '공구상품').split('|').map((s) => s.trim());
+      return { platform: g(r, '플랫폼'), account: g(r, '계정'), url: g(r, '계정URL'), name: g(r, '채널명'), category: g(r, '카테고리'), subfield: g(r, '세부분야'),
+        followers: g(r, '팔로워'), followersAt: g(r, '수치확인일'), followersSrc: g(r, '팔로워') ? g(r, '수치출처') || 'CSV 가져오기' : '',
+        sources: srcU.map((u, i) => ({ url: u, note: srcN[i] || 'CSV' })), gonggu: ggU.map((u, i) => ({ evidence: u, product: ggP[i] || '', src: 'CSV' })),
+        contact: g(r, '연락처'), commission: g(r, '수수료율'), pastCollab: g(r, '과거협업'), stage: g(r, '섭외단계'), nextContact: g(r, '다음연락일'), nextAction: g(r, '다음액션'),
+        promo: { pre: PV(g(r, '사전홍보')), open: PV(g(r, '오픈홍보')), during: PV(g(r, '판매중홍보')), close: PV(g(r, '마감홍보')) }, demo: /^y/i.test(g(r, '데모')) };
+    });
+    $('crCsvMsg').className = 'cr-msg'; $('crCsvMsg').textContent = `${items.length}행 보내는 중…`;
+    const j = await api('POST', { action: 'discover', items, src: 'CSV 가져오기' });
+    $('crCsvMsg').className = 'cr-msg ' + (j.ok ? 'ok' : 'err');
+    $('crCsvMsg').textContent = j.ok ? `신규 ${j.added} · 갱신 ${j.updated}${j.skipped ? ` · 플랫폼/계정이 없어 건너뜀 ${j.skipped}` : ''}` : j.error;
+    if (j.ok) loadCR();
+  });
+
+  // 탭을 처음 열 때 불러오기
+  let ggLoaded = false, crLoaded = false;
+  document.getElementById('tabs').addEventListener('click', (e) => {
+    const t = e.target.closest('.tab'); if (!t) return;
+    if ((t.dataset.tab === 'gonggu' || t.dataset.tab === 'creator') && !ggLoaded) { ggLoaded = true; loadGG(); }
+    if (t.dataset.tab === 'creator' && !crLoaded) { crLoaded = true; loadCR(); }
+  });
+})();
+</script>
+
+<script>
 // 메뉴 묶음: 큰 메뉴(실적·판매 분석·가격·마케팅·제작·점검)를 누르면 그 안의 세부 탭만 보인다. 마지막에 본 탭을 기억.
 (() => {
   const GROUPS = {
     perf: ['exec', 'kpi', 'sales'],
     anal: ['partner', 'product', 'region', 'customer', 'coupon', 'smart'],
     price: ['competitor', 'lowest', 'yearprice'],
-    mkt: ['promo', 'report'],
+    mkt: ['promo', 'gonggu', 'creator', 'report'],
     make: ['sogu', 'detail', 'stale'],
   };
   const ORDER = Object.values(GROUPS).flat();
