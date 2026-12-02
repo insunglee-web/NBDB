@@ -5708,7 +5708,7 @@ loadData();
   const won = (n) => Math.round(n || 0).toLocaleString('ko-KR');
   const n0 = (s) => { const t = String(s ?? '').trim(); if (!t || /[^\d,.\s]/.test(t.replace(/원|명/g, ''))) return null; const v = +t.replace(/[^\d.]/g, ''); return Number.isFinite(v) ? v : null; };
   const fol = (s) => { const t = String(s ?? '').trim(); const m = t.match(/^([\d.]+)\s*만/); if (m) return Math.round(+m[1] * 10000); return n0(t); };
-  const short = (n) => n == null ? '' : n >= 10000 ? (n / 10000).toFixed(n >= 100000 ? 0 : 1).replace(/\.0$/, '') + '만' : n.toLocaleString('ko-KR');
+  const short = (n) => n == null ? '' : n >= 1000000 ? Math.round(n / 10000).toLocaleString('ko-KR') + '만' : n >= 10000 ? (n / 10000).toFixed(1).replace(/\.0$/, '') + '만' : n.toLocaleString('ko-KR');
   const today = () => { const d = new Date(Date.now() + 9 * 3600e3); return d.toISOString().slice(0, 10); };
   const ls = { get(k) { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } }, set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} } };
   const UNK = '<span class="cr-unk">미확인</span>';
