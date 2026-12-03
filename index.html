@@ -12,7 +12,9 @@
 <script src="sogu/sogu.js?v=20261019b"></script><!-- 엔진 수정 시 v 값을 바꿔야 브라우저 캐시를 안 탐 -->
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" crossorigin="anonymous"><!-- 상세페이지 최종본 글꼴(Pretendard 고정 굵기), JPG 변환에 필요해 crossorigin -->
 <link rel="stylesheet" href="detail/short.css?v=20261124a">
-<script src="detail/short.js?v=20261124b"></script>
+<link rel="stylesheet" href="detail/edit.css?v=20261203a">
+<script src="detail/short.js?v=20261203a"></script>
+<script src="detail/edit.js?v=20261203b"></script>
 <link rel="stylesheet" href="report/report.css?v=20261031b">
 <script src="report/report.js?v=20261031b"></script>
 <style>
@@ -1288,7 +1290,7 @@ tr:hover td{background:#F6FAF9;}
 
     <!-- 스마트스토어 상세페이지 — 간결형 최종본 (엔진: detail/short.js, 템플릿: detail/short.css, 데이터: price-scraper /api/detail-raw, 사진 선택: detail/picks.json) -->
     <div class="section" id="sec-detail">
-      <div class="section-title"><span class="num">15</span>스마트스토어 상세페이지 (최종본 · PK → JPG)</div>
+      <div class="section-title"><span class="num">15</span>스마트스토어 상세페이지 (간결형 · 에디토리얼형 · PK → JPG)</div>
       <style>
         #sec-detail [hidden]{display:none !important;}
         #sec-detail textarea{width:100%; background:#fff; border:1px solid var(--line); color:var(--text); border-radius:8px; padding:10px 12px; font-size:14px; font-family:var(--body); resize:vertical; min-height:110px; line-height:1.6;}
@@ -1304,6 +1306,10 @@ tr:hover td{background:#F6FAF9;}
         .dt-log b{color:var(--text);} .dt-log .bad{color:var(--coral);}
         .dt-prev{width:430px; max-width:100%; max-height:1600px; overflow:auto; border-radius:10px; border:1px solid var(--line); background:#fff;}
         .dt-prev .dt-scale{zoom:.5;}
+        .dt-design{display:flex; flex-wrap:wrap; gap:8px 14px; align-items:center; margin-top:10px; font-size:13px; color:var(--sub);}
+        .dt-design select{padding:7px 10px; border:1px solid var(--line); border-radius:8px; background:#fff; color:var(--text); font-size:13.5px;}
+        .dt-design label{display:flex; gap:6px; align-items:center; cursor:pointer;}
+        .dt-need{margin-top:6px; font-size:12.5px; color:var(--sub); line-height:1.6;}
         #dtRender{position:fixed; left:-12000px; top:0; width:860px; pointer-events:none;}
       </style>
       <div class="dt-app">
@@ -1314,7 +1320,15 @@ tr:hover td{background:#F6FAF9;}
               <input type="text" id="dtPk" class="su-pk" inputmode="numeric" placeholder="예: 100727" aria-label="숙소 PK 번호">
               <button class="btn su-btn-main" id="dtLoad" type="submit">불러오기</button>
             </div>
-            <p class="su-hint">일괄 제작(229개)으로 만든 최종본과 같은 디자인·규칙으로 지금 판매 중인 객실 기준으로 만들어요. 사진은 그때 고른 대표·시설 사진을 그대로 써요.</p>
+            <div class="dt-design">
+              <select id="dtDesign" aria-label="디자인">
+                <option value="edit">에디토리얼형 — 사진 중심 편집 디자인 (신규)</option>
+                <option value="short">간결형 — 기존 최종본 (229개 일괄 제작과 같음)</option>
+              </select>
+              <label><input type="checkbox" id="dtClean" checked> JPG에서는 [확인 필요] 빼기</label>
+            </div>
+            <p class="su-hint">디자인은 ①·② 모두에 적용돼요. 에디토리얼형은 자료에 없는 정보를 지어내지 않고 미리보기에 <b>[확인 필요]</b>로 표시해요.</p>
+            <p class="su-hint">간결형은 일괄 제작(229개)으로 만든 최종본과 같은 디자인·규칙으로 지금 판매 중인 객실 기준으로 만들어요. 사진은 그때 고른 대표·시설 사진을 그대로 써요.</p>
             <p class="su-msg" id="dtMsg" role="status"></p>
             <div class="su-actions" id="dtActs" hidden>
               <button class="btn su-btn-main" id="dtDown" type="button">JPG 다운로드</button>
@@ -5082,22 +5096,27 @@ loadData();
     const [raw, picks] = await Promise.all([SSD.load(pk), SSD.picks()]);
     if (!Object.keys(raw.rooms || {}).length) return { skip: raw.status || '판매 중인 객실·상품 없음', raw };
     const m = SSD.build(raw, picks[pk] || {});
-    return { m, raw, warn: SSD.checks(m, raw), picked: !!picks[pk] };
+    if (isEdit()) { SSDE.html(m); const c = SSDE.checks(m, raw); return { m, raw, warn: c.warn, need: c.need, picked: !!picks[pk] }; }
+    return { m, raw, warn: SSD.checks(m, raw), need: [], picked: !!picks[pk] };
   }
+  // 디자인: 에디토리얼형(edit) / 간결형(short) — 이 브라우저에 기억
+  const isEdit = () => $('dtDesign').value === 'edit';
+  const pageHtml = (m, forJpg) => (isEdit() ? SSDE.html(m, { clean: forJpg && $('dtClean').checked }) : SSD.html(m));
+  try { const v = localStorage.getItem('nbdb-dt-design'); if (v) $('dtDesign').value = v; } catch (e) {}
 
   // 860px 원본을 그려서 JPG 로 (6만px 넘으면 섹션 경계에서 나눔 — 일괄 제작과 같은 규칙)
   async function toJpegs(m){
     const host = $('dtRender');
-    host.innerHTML = SSD.html(m);
+    host.innerHTML = pageHtml(m, true);
     const node = host.firstElementChild;
     await document.fonts.ready;
     const { failed } = await Sogu.ready(host);
     const W = 860, H = node.offsetHeight;
-    const all = await htmlToImage.toCanvas(node, { includeQueryParams: true, pixelRatio: 1, backgroundColor: '#ffffff', width: W, height: H });
+    const all = await htmlToImage.toCanvas(node, { includeQueryParams: true, pixelRatio: 1, backgroundColor: '#ffffff', width: W, height: H, skipAutoScale: true }); // 1.6만px 넘어도 줄이지 않고 원래 크기로
     const MAX = 60000, cuts = [0];
     if (H > MAX) {
       const top0 = node.getBoundingClientRect().top;
-      const tops = [...node.querySelectorAll('.sec, .card')].map(e => Math.round(e.getBoundingClientRect().top - top0)).sort((a, b) => a - b);
+      const tops = [...node.querySelectorAll('.sec, .card, .room, .chk, .fac, .strip')].map(e => Math.round(e.getBoundingClientRect().top - top0)).sort((a, b) => a - b);
       while (H - cuts[cuts.length - 1] > MAX) {
         const from = cuts[cuts.length - 1];
         const cand = tops.filter(t => t > from + 1000 && t <= from + MAX);
@@ -5141,15 +5160,17 @@ loadData();
       cur = r;
       const stage = $('dtStage');
       stage.innerHTML = '<div class="dt-prev"><div class="dt-scale"></div></div>';
-      stage.querySelector('.dt-scale').innerHTML = SSD.html(r.m);
+      stage.querySelector('.dt-scale').innerHTML = pageHtml(r.m, false);
       msg(m1, `<b>${escH(nameOf(r.m))}</b> · 객실 ${r.m.rooms.length}개 · 판매 상품 ${r.m.prods.length}개${r.picked ? ' · 일괄 제작 때 고른 사진' : ' · 사진은 자동(첫 사진 대표)'}`
-        + (r.warn.length ? `<div class="dt-warn">확인할 점: ${escH(r.warn.join(' / '))}</div>` : ''));
+        + (r.warn.length ? `<div class="dt-warn">확인할 점: ${escH(r.warn.join(' / '))}</div>` : '')
+        + (r.need.length ? `<div class="dt-need">[확인 필요] ${r.need.length}곳 — ${escH(r.need.join(' / '))}${$('dtClean').checked ? ' (JPG에서는 빠져요)' : ''}</div>` : ''));
       $('dtActs').hidden = false;
     } catch (e) {
       msg(m1, '불러오기 실패: ' + escH(e.message || e), true);
     } finally { $('dtLoad').disabled = false; }
   }
   $('dtForm').addEventListener('submit', loadOne);
+  $('dtDesign').addEventListener('change', () => { try { localStorage.setItem('nbdb-dt-design', $('dtDesign').value); } catch (e) {} if (cur) loadOne(); });
   $('dtDown').addEventListener('click', async () => {
     if (!cur) return;
     const m2 = $('dtMsg2');
@@ -5190,7 +5211,7 @@ loadData();
           if (r.skip) { notes.push(`${pk}\t${r.raw.detail.name}\t제외 — ${r.skip}`); line(`<span class="bad">✕ ${pk} ${escH(r.raw.detail.name)} — ${escH(r.skip)}</span>`); continue; }
           const { parts, H, failed } = await toJpegs(r.m);
           parts.forEach(p => zip.file(p.name, p.blob));
-          const w = [...r.warn, ...(failed.length ? [`사진 ${failed.length}장 못 읽음`] : [])];
+          const w = [...r.warn, ...(r.need.length ? [`[확인 필요] ${r.need.join(', ')}`] : []), ...(failed.length ? [`사진 ${failed.length}장 못 읽음`] : [])];
           if (w.length) notes.push(`${pk}\t${r.m.name}\t확인 — ${w.join(' / ')}`);
           ok.push(pk);
           line(`<b>✓ ${pk}</b> ${escH(nameOf(r.m))} · ${H}px${parts.length > 1 ? ` (${parts.length}장)` : ''}${w.length ? ` <span class="bad">⚠ ${escH(w.join(' / '))}</span>` : ''}`);

@@ -255,5 +255,5 @@
     return j;
   }
 
-  root.SSD = { load, build, html, checks, picks };
+  root.SSD = { load, build, html, checks, picks, util: { esc, blocks, refundTable, chargeSections, infoOf, src, roomBase, josa, GENERIC_FAC, KEY_NOTICE, CS } };
 })(typeof window !== 'undefined' ? window : globalThis);

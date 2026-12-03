@@ -1,0 +1,119 @@
+/* 스마트스토어 숙박 상세페이지 — 에디토리얼형. 전부 .ssde 아래 (대시보드 스타일과 분리). 가로 860px.
+   색: 제목 남색, 포인트는 차분한 골드 하나. 상자·그림자는 쓰지 않고 여백과 가는 선으로 구분. */
+.ssde {
+  --navy: #18223D; --ink: #22262F; --sub: #6B7080; --line: #E3E1DC; --bg: #F6F5F2;
+  --gold: #A8875A; --pad: 60px;
+  width: 860px; background: #fff; color: var(--ink); text-align: left;
+  font-family: 'Pretendard', 'Pretendard Variable', 'Malgun Gothic', sans-serif;
+  letter-spacing: -0.02em; word-break: keep-all; font-size: 26px; line-height: 1.65;
+}
+.ssde * { box-sizing: border-box; margin: 0; padding: 0; }
+.ssde img { display: block; width: 100%; object-fit: cover; }
+.ssde th, .ssde td { position: static; white-space: normal; font-family: inherit; letter-spacing: inherit; text-transform: none; cursor: default; }
+.ssde tr:hover td { background: transparent; }
+.ssde .need { display: inline-block; padding: 0 8px; border: 2px dashed var(--gold); color: var(--gold); font-weight: 700; font-size: .85em; line-height: 1.5; }
+.ssde.clean .need-row, .ssde.clean .need { display: none !important; }
+
+/* 1. 대표 사진 */
+.ssde .hero { position: relative; height: 1060px; overflow: hidden; background: var(--navy); }
+.ssde .hero img { height: 100%; }
+.ssde .hero-empty { height: 100%; display: flex; align-items: center; justify-content: center; color: #fff; }
+.ssde .hero::after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(14,19,34,0) 42%, rgba(14,19,34,.28) 62%, rgba(14,19,34,.78) 100%); }
+.ssde .hero-in { position: absolute; left: var(--pad); right: var(--pad); bottom: 72px; z-index: 1; color: #fff; }
+.ssde .hero-in .loc { display: flex; align-items: center; gap: 16px; font-size: 24px; font-weight: 500; letter-spacing: .06em; opacity: .92; }
+.ssde .hero-in .loc::before { content: ''; width: 40px; height: 2px; background: #D9BE8E; }
+.ssde .hero-in h1 { margin-top: 18px; font-size: 70px; font-weight: 700; line-height: 1.12; letter-spacing: -0.045em; color: #fff; }
+.ssde .hero-in .branch { margin-top: 6px; font-size: 38px; font-weight: 300; letter-spacing: -0.02em; }
+.ssde .hero-in .intro { margin-top: 26px; font-size: 27px; font-weight: 400; line-height: 1.55; opacity: .9; }
+
+/* 2. 체크인 · 체크아웃 · 대표 시설 */
+.ssde .strip { display: grid; grid-template-columns: 1fr 1fr 1.6fr; padding: 44px var(--pad); border-bottom: 1px solid var(--line); }
+.ssde .strip > div { padding: 0 28px; border-left: 1px solid var(--line); }
+.ssde .strip > div:first-child { padding-left: 0; border-left: 0; }
+.ssde .strip small { display: block; font-size: 21px; font-weight: 500; color: var(--sub); }
+.ssde .strip b { display: block; margin-top: 6px; font-size: 30px; font-weight: 700; color: var(--navy); line-height: 1.35; }
+
+/* 섹션 공통 — 제목 크기·굵기 하나로 */
+.ssde .sec { padding: 104px var(--pad); }
+.ssde .sec.gray { background: var(--bg); }
+.ssde .hd { display: flex; align-items: baseline; gap: 18px; margin-bottom: 48px; }
+.ssde .hd .no { font-size: 24px; font-weight: 600; color: var(--gold); font-variant-numeric: tabular-nums; letter-spacing: .04em; }
+.ssde .hd h2 { font-size: 44px; font-weight: 700; color: var(--navy); line-height: 1.25; letter-spacing: -0.035em; }
+.ssde h3 { font-size: 30px; font-weight: 700; color: var(--navy); line-height: 1.35; }
+.ssde h4 { margin: 22px 0 8px; font-size: 25px; font-weight: 700; color: var(--navy); }
+.ssde h4:first-child { margin-top: 0; }
+.ssde .ls { list-style: none; }
+.ssde .ls li { position: relative; padding-left: 22px; font-size: 25px; line-height: 1.6; }
+.ssde .ls li + li { margin-top: 10px; }
+.ssde .ls li::before { content: ''; position: absolute; left: 2px; top: 18px; width: 8px; height: 2px; background: var(--gold); }
+
+/* 3. 숙소 소개 · 판매 상품 */
+.ssde .lead { font-size: 30px; font-weight: 500; line-height: 1.7; color: var(--ink); }
+.ssde .gal { display: grid; gap: 14px; margin: 52px calc(var(--pad) * -1) 64px; }
+.ssde .gal.n1 img { aspect-ratio: 16 / 10; }
+.ssde .gal.n2 { grid-template-columns: 1.35fr 1fr; padding-left: var(--pad); }
+.ssde .gal.n2 img { aspect-ratio: 3 / 4; }
+.ssde .gal.n2 img:last-child { margin-top: 90px; aspect-ratio: 4 / 5; }
+.ssde .prod { list-style: none; margin-top: 20px; border-top: 2px solid var(--navy); }
+.ssde .prod li { display: grid; grid-template-columns: 250px 1fr; gap: 24px; padding: 24px 0; border-bottom: 1px solid var(--line); }
+.ssde .prod b { font-size: 26px; font-weight: 700; color: var(--navy); }
+.ssde .prod span { font-size: 26px; }
+.ssde .fine { margin-top: 18px; font-size: 22px; color: var(--sub); }
+.ssde .fine0 { margin-bottom: 16px; font-size: 24px; }
+
+/* 4. 객실 — 같은 틀 반복 */
+.ssde .room + .room { margin-top: 112px; }
+.ssde .room .rn { margin-bottom: 24px; font-size: 34px; }
+.ssde .rmain { margin: 0 calc(var(--pad) * -1); }
+.ssde .rmain img { aspect-ratio: 4 / 3; }
+.ssde .rsub { display: grid; gap: 10px; margin-top: 10px; }
+.ssde .rsub.n2 { grid-template-columns: 1fr 1fr; }
+.ssde .rsub.n3 { grid-template-columns: 1fr 1fr 1fr; }
+.ssde .rsub img { aspect-ratio: 1 / 1; }
+.ssde .rnone { padding: 60px 0; text-align: center; border: 1px dashed var(--line); }
+.ssde .rspec { display: flex; flex-wrap: wrap; margin-top: 32px; border-top: 1px solid var(--navy); }
+.ssde .rspec > div { width: 50%; padding: 20px 0 18px; border-bottom: 1px solid var(--line); }
+.ssde .rspec small { display: block; font-size: 21px; color: var(--sub); }
+.ssde .rspec b { display: block; margin-top: 2px; font-size: 27px; font-weight: 700; color: var(--navy); }
+.ssde .ram { margin-top: 20px; font-size: 23px; color: var(--sub); line-height: 1.6; }
+.ssde .ram span { margin-right: 14px; font-weight: 700; color: var(--gold); }
+
+/* 5. 부대시설 — 사진과 설명 나란히 */
+.ssde .fac { display: grid; grid-template-columns: 1.15fr 1fr; gap: 40px; align-items: center; }
+.ssde .fac + .fac { margin-top: 64px; }
+.ssde .fac img { aspect-ratio: 4 / 5; }
+.ssde .fac.rev img { order: 2; }
+.ssde .fac .ft small { display: block; font-size: 21px; font-weight: 600; color: var(--gold); }
+.ssde .fac .ft b { display: block; margin-top: 6px; font-size: 34px; font-weight: 700; color: var(--navy); line-height: 1.3; }
+.ssde .fac .ft .ls { margin-top: 20px; }
+.ssde .fac .ft .ls li { font-size: 23px; }
+.ssde .fetc { margin-top: 64px; padding-top: 28px; border-top: 1px solid var(--line); }
+.ssde .fetc small { display: block; font-size: 21px; font-weight: 600; color: var(--sub); }
+.ssde .fetc p { margin-top: 8px; font-size: 26px; font-weight: 500; }
+
+/* 6. 예약 전 확인사항 — 왼쪽 제목, 오른쪽 내용 */
+.ssde .chk { display: grid; grid-template-columns: 210px 1fr; gap: 28px; padding: 34px 0; border-top: 1px solid var(--line); }
+.ssde .chk:first-of-type { border-top: 2px solid var(--navy); }
+.ssde .chk h3 { font-size: 26px; }
+.ssde .chk .cb { min-width: 0; }
+.ssde dl.kv { display: grid; grid-template-columns: auto 1fr; gap: 8px 20px; margin: 8px 0 12px; font-size: 25px; }
+.ssde dl.kv dt { color: var(--sub); }
+.ssde dl.kv dd { font-weight: 600; }
+.ssde table.rf { width: 100%; border-collapse: collapse; font-size: 25px; margin-bottom: 12px; }
+.ssde table.rf th { padding: 0 0 12px; text-align: left; font-size: 21px; font-weight: 600; color: var(--sub); border-bottom: 1px solid var(--navy); background: none; }
+.ssde table.rf td { padding: 13px 0; border-bottom: 1px solid var(--line); }
+.ssde table.rf td:last-child, .ssde table.rf th:last-child { text-align: right; }
+.ssde table.rf td.acc { color: var(--gold); font-weight: 700; }
+
+/* 7. 위치 */
+.ssde .map { margin: 0 calc(var(--pad) * -1) 40px; }
+.ssde .loc-dl { display: grid; grid-template-columns: 140px 1fr; border-top: 2px solid var(--navy); }
+.ssde .loc-dl dt, .ssde .loc-dl dd { padding: 24px 0; border-bottom: 1px solid var(--line); font-size: 26px; }
+.ssde .loc-dl dt { font-weight: 700; color: var(--navy); }
+
+/* 고객센터 · 안내 */
+.ssde .ft-cs { padding: 64px var(--pad) 72px; background: var(--navy); color: #fff; }
+.ssde .ft-cs small { display: block; font-size: 22px; color: #B9C0D0; }
+.ssde .ft-cs b { display: block; margin-top: 4px; font-size: 52px; font-weight: 700; color: #D9BE8E; letter-spacing: 0; }
+.ssde .ft-cs span { display: block; margin-top: 2px; font-size: 23px; color: #D5DAE6; }
+.ssde .ft-cs p { margin-top: 36px; padding-top: 24px; border-top: 1px solid rgba(255,255,255,.18); font-size: 21px; color: #9AA3B8; }
