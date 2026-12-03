@@ -141,3 +141,9 @@
 .ssde .fgrid p { margin-top: 8px; font-size: 23px; line-height: 1.6; color: var(--sub); }
 .ssde .fgrid .ls { margin-top: 10px; }
 .ssde .fgrid .ls li { font-size: 22px; }
+
+/* 개편3 — 지도 아래 네이버 로고 잘라냄(원본 1200×800 중 아래 60px), 고객센터 가운데 정렬 */
+.ssde .map { overflow: hidden; }
+.ssde .map img { aspect-ratio: 1200 / 740; object-fit: cover; object-position: top center; }
+.ssde .ft-cs { text-align: center; }
+.ssde .loc-dl { grid-template-columns: 150px 1fr; }

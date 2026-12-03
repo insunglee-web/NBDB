@@ -2,7 +2,7 @@
 //  간결형(detail/short.js)과 같은 데이터·모델(SSD.build)을 쓰고, 화면 구성만 다르다.
 //  원칙: 숙소 고유 정보(시간·인원·면적·요금·규정)는 자료 그대로, 없으면 [확인 필요] (JPG 저장 때 기본으로 뺌).
 //        소개·시설 설명 문구는 "등록된 시설 이름"에서만 출발한다 — 시설이 무엇인지 설명할 뿐, 없는 사실(전망·거리·수상 등)은 쓰지 않는다.
-//  순서: 대표 사진 → 체크인·체크아웃·즐길 거리 → 숙소 소개(전경 사진) → 객실 → 부대시설 → 예약 전 확인사항 → 위치
+//  순서: 대표 사진 → 체크인·체크아웃·즐길 거리 → 숙소 소개(전경 사진) → 객실 → 부대시설 → 예약 전 확인사항 → 오시는 길
 //  SSDE.copy(m) → { head, lead } 자동 소개 문구 · SSDE.html(m, { clean, copy }) · SSDE.checks(m, raw)
 (function (root) {
   const U = root.SSD.util;
@@ -213,9 +213,9 @@
     rows.push(['취소 및 환불', RF.length === 1 ? refundHtml(RF[0]) : `<p class="fine0">상품에 따라 아래 규정 중 하나가 적용됩니다. 구매하신 상품의 규정은 상품 안내를 확인해 주세요.</p>` + RF.map((rf, i) => `<h4>규정 ${String.fromCharCode(65 + i)}</h4>${refundHtml(rf)}`).join('')]);
     h.push(sec('예약 전 확인사항', rows.map(([t, b]) => `<div class="chk"><h3>${esc(t)}</h3><div class="cb">${b}</div></div>`).join('')));
 
-    // 7. 위치 · 주소
-    h.push(sec('위치', (m.map ? `<div class="map"><img src="${m.map}" alt=""></div>` : `<div class="rnone need-row">${NEED} 지도</div>`) +
-      `<dl class="loc-dl"><dt>주소</dt><dd>${m.d.address ? esc(m.d.address) : NEED}</dd></dl>`, true));
+    // 7. 오시는 길 — 상호명 · 주소지
+    h.push(sec('오시는 길', (m.map ? `<div class="map"><img src="${m.map}" alt=""></div>` : `<div class="rnone need-row">${NEED} 지도</div>`) +
+      `<dl class="loc-dl"><dt>상호명</dt><dd>${esc(m.brand)}${m.branch ? ' ' + esc(m.branch) : ''}</dd><dt>주소지</dt><dd>${m.d.address ? esc(m.d.address) : NEED}</dd></dl>`, true));
 
     h.push(`<footer class="ft-cs"><div><small>놀이의발견 고객센터</small><b>${CS.tel}</b><span>${CS.hours}</span></div>
       <p>사진은 이해를 돕기 위한 이미지로 실제와 다를 수 있습니다.</p></footer>`);
