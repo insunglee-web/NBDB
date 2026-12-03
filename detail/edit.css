@@ -82,7 +82,6 @@
 .ssde .fac { display: grid; grid-template-columns: 1.15fr 1fr; gap: 40px; align-items: center; }
 .ssde .fac + .fac { margin-top: 64px; }
 .ssde .fac img { aspect-ratio: 4 / 5; }
-.ssde .fac.rev img { order: 2; }
 .ssde .fac .ft small { display: block; font-size: 21px; font-weight: 600; color: var(--gold); }
 .ssde .fac .ft b { display: block; margin-top: 6px; font-size: 34px; font-weight: 700; color: var(--navy); line-height: 1.3; }
 .ssde .fac .ft .ls { margin-top: 20px; }
@@ -117,3 +116,28 @@
 .ssde .ft-cs b { display: block; margin-top: 4px; font-size: 52px; font-weight: 700; color: #D9BE8E; letter-spacing: 0; }
 .ssde .ft-cs span { display: block; margin-top: 2px; font-size: 23px; color: #D5DAE6; }
 .ssde .ft-cs p { margin-top: 36px; padding-top: 24px; border-top: 1px solid rgba(255,255,255,.18); font-size: 21px; color: #9AA3B8; }
+
+/* 개편2 — 소개 카피 · 전경 사진 · 시설 설명 */
+.ssde .head2 { font-size: 40px; font-weight: 700; line-height: 1.4; color: var(--navy); letter-spacing: -0.04em; margin-bottom: 24px; }
+.ssde .head2::after { content: ''; display: block; width: 44px; height: 2px; margin-top: 26px; background: var(--gold); }
+.ssde .bleed { margin: 64px calc(var(--pad) * -1) 0; }
+.ssde .bleed img { aspect-ratio: 4 / 3; }
+.ssde .bleed.tall img { aspect-ratio: 4 / 5; }
+.ssde .duo { display: grid; grid-template-columns: 1.3fr 1fr; gap: 14px; margin-top: 14px; align-items: start; }
+.ssde .duo img { aspect-ratio: 3 / 4; }
+.ssde .duo img + img { margin-top: 80px; aspect-ratio: 4 / 5; }
+.ssde .duo.flip { grid-template-columns: 1fr 1.3fr; }
+.ssde .duo.flip img:first-child { margin-top: 80px; aspect-ratio: 4 / 5; }
+.ssde .duo.flip img + img { margin-top: 0; aspect-ratio: 3 / 4; }
+.ssde .duo.one { grid-template-columns: 1fr; }
+.ssde .duo.one img { aspect-ratio: 16 / 10; margin-top: 0; }
+.ssde .fimg { display: grid; gap: 10px; }
+.ssde .fimg .f2 { aspect-ratio: 16 / 9; }
+.ssde .fac .ft p { margin-top: 14px; font-size: 24px; line-height: 1.65; color: var(--ink); }
+.ssde .fac.rev .fimg { order: 2; }
+.ssde .fgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 40px 36px; margin-top: 72px; padding-top: 44px; border-top: 1px solid var(--line); }
+.ssde .fgrid b { display: block; font-size: 28px; font-weight: 700; color: var(--navy); }
+.ssde .fgrid b::before { content: ''; display: block; width: 24px; height: 2px; margin-bottom: 14px; background: var(--gold); }
+.ssde .fgrid p { margin-top: 8px; font-size: 23px; line-height: 1.6; color: var(--sub); }
+.ssde .fgrid .ls { margin-top: 10px; }
+.ssde .fgrid .ls li { font-size: 22px; }

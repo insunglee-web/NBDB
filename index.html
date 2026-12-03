@@ -12,9 +12,9 @@
 <script src="sogu/sogu.js?v=20261019b"></script><!-- 엔진 수정 시 v 값을 바꿔야 브라우저 캐시를 안 탐 -->
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" crossorigin="anonymous"><!-- 상세페이지 최종본 글꼴(Pretendard 고정 굵기), JPG 변환에 필요해 crossorigin -->
 <link rel="stylesheet" href="detail/short.css?v=20261124a">
-<link rel="stylesheet" href="detail/edit.css?v=20261203a">
+<link rel="stylesheet" href="detail/edit.css?v=20261203c">
 <script src="detail/short.js?v=20261203a"></script>
-<script src="detail/edit.js?v=20261203b"></script>
+<script src="detail/edit.js?v=20261203d"></script>
 <link rel="stylesheet" href="report/report.css?v=20261031b">
 <script src="report/report.js?v=20261031b"></script>
 <style>
@@ -1309,6 +1309,11 @@ tr:hover td{background:#F6FAF9;}
         .dt-design{display:flex; flex-wrap:wrap; gap:8px 14px; align-items:center; margin-top:10px; font-size:13px; color:var(--sub);}
         .dt-design select{padding:7px 10px; border:1px solid var(--line); border-radius:8px; background:#fff; color:var(--text); font-size:13.5px;}
         .dt-design label{display:flex; gap:6px; align-items:center; cursor:pointer;}
+        .dt-copy{margin-top:12px; display:grid; gap:8px;}
+        .dt-copy label{display:grid; gap:4px; font-size:13px; font-weight:600; color:var(--text);}
+        .dt-copy label small{font-weight:400; color:var(--sub);}
+        .dt-copy input{padding:8px 10px; border:1px solid var(--line); border-radius:8px; font-size:14px; font-family:var(--body);}
+        .dt-copy textarea{min-height:120px;}
         .dt-need{margin-top:6px; font-size:12.5px; color:var(--sub); line-height:1.6;}
         #dtRender{position:fixed; left:-12000px; top:0; width:860px; pointer-events:none;}
       </style>
@@ -1330,6 +1335,11 @@ tr:hover td{background:#F6FAF9;}
             <p class="su-hint">디자인은 ①·② 모두에 적용돼요. 에디토리얼형은 자료에 없는 정보를 지어내지 않고 미리보기에 <b>[확인 필요]</b>로 표시해요.</p>
             <p class="su-hint">간결형은 일괄 제작(229개)으로 만든 최종본과 같은 디자인·규칙으로 지금 판매 중인 객실 기준으로 만들어요. 사진은 그때 고른 대표·시설 사진을 그대로 써요.</p>
             <p class="su-msg" id="dtMsg" role="status"></p>
+            <div id="dtCopy" hidden class="dt-copy">
+              <label>한 줄 소개 <small>(대표 사진 위)</small><input type="text" id="dtHead" maxlength="40"></label>
+              <label>숙소 소개 글<textarea id="dtLead" rows="5"></textarea></label>
+              <p class="su-hint">등록된 시설·객실 정보로 자동으로 썼어요. 숙소만의 매력(전망, 위치, 분위기)은 직접 보태 주세요. 고치면 미리보기와 JPG에 바로 반영돼요. <button class="btn" id="dtCopyReset" type="button" style="padding:2px 8px;font-size:12px;">자동 문구로 되돌리기</button></p>
+            </div>
             <div class="su-actions" id="dtActs" hidden>
               <button class="btn su-btn-main" id="dtDown" type="button">JPG 다운로드</button>
             </div>
@@ -5101,13 +5111,18 @@ loadData();
   }
   // 디자인: 에디토리얼형(edit) / 간결형(short) — 이 브라우저에 기억
   const isEdit = () => $('dtDesign').value === 'edit';
-  const pageHtml = (m, forJpg) => (isEdit() ? SSDE.html(m, { clean: forJpg && $('dtClean').checked }) : SSD.html(m));
+  const pageHtml = (m, forJpg, copy) => (isEdit() ? SSDE.html(m, { clean: forJpg && $('dtClean').checked, copy }) : SSD.html(m));
+  const myCopy = () => ({ head: $('dtHead').value.trim(), lead: $('dtLead').value.trim() });
+  function redraw(){ if (!cur) return; const sc = document.querySelector('#dtStage .dt-scale'); if (sc) sc.innerHTML = pageHtml(cur.m, false, myCopy()); }
+  let rt = null;
+  ['dtHead', 'dtLead'].forEach((id) => $(id).addEventListener('input', () => { clearTimeout(rt); rt = setTimeout(redraw, 400); }));
+  $('dtCopyReset').addEventListener('click', () => { if (!cur) return; const a = SSDE.copy(cur.m); $('dtHead').value = a.head; $('dtLead').value = a.lead; redraw(); });
   try { const v = localStorage.getItem('nbdb-dt-design'); if (v) $('dtDesign').value = v; } catch (e) {}
 
   // 860px 원본을 그려서 JPG 로 (6만px 넘으면 섹션 경계에서 나눔 — 일괄 제작과 같은 규칙)
-  async function toJpegs(m){
+  async function toJpegs(m, copy){
     const host = $('dtRender');
-    host.innerHTML = pageHtml(m, true);
+    host.innerHTML = pageHtml(m, true, copy);
     const node = host.firstElementChild;
     await document.fonts.ready;
     const { failed } = await Sogu.ready(host);
@@ -5153,14 +5168,16 @@ loadData();
     if (!pk) { msg(m1, 'PK 번호(숫자)를 넣어주세요.', true); return; }
     $('dtPk').value = pk;
     msg(m1, '불러오는 중… (놀발 숙소·판매 객실 상세, 5~10초)');
-    $('dtLoad').disabled = true; $('dtActs').hidden = true; cur = null;
+    $('dtLoad').disabled = true; $('dtActs').hidden = true; $('dtCopy').hidden = true; cur = null;
     try {
       const r = await prepare(pk);
       if (r.skip) { msg(m1, `PK ${escH(pk)} ${escH(r.raw.detail.name)} — ${escH(r.skip)}이라 만들지 않아요.`, true); $('dtStage').innerHTML = '<div class="su-empty">판매 중인 객실이 없어요.</div>'; return; }
       cur = r;
+      if (isEdit()) { const a = SSDE.copy(r.m); $('dtHead').value = a.head; $('dtLead').value = a.lead; }
+      $('dtCopy').hidden = !isEdit();
       const stage = $('dtStage');
       stage.innerHTML = '<div class="dt-prev"><div class="dt-scale"></div></div>';
-      stage.querySelector('.dt-scale').innerHTML = pageHtml(r.m, false);
+      stage.querySelector('.dt-scale').innerHTML = pageHtml(r.m, false, myCopy());
       msg(m1, `<b>${escH(nameOf(r.m))}</b> · 객실 ${r.m.rooms.length}개 · 판매 상품 ${r.m.prods.length}개${r.picked ? ' · 일괄 제작 때 고른 사진' : ' · 사진은 자동(첫 사진 대표)'}`
         + (r.warn.length ? `<div class="dt-warn">확인할 점: ${escH(r.warn.join(' / '))}</div>` : '')
         + (r.need.length ? `<div class="dt-need">[확인 필요] ${r.need.length}곳 — ${escH(r.need.join(' / '))}${$('dtClean').checked ? ' (JPG에서는 빠져요)' : ''}</div>` : ''));
@@ -5178,7 +5195,7 @@ loadData();
     $('dtDown').disabled = true;
     try {
       await libs();
-      const { parts, H, failed } = await toJpegs(cur.m);
+      const { parts, H, failed } = await toJpegs(cur.m, myCopy());
       if (parts.length === 1) save(parts[0].blob, parts[0].name);
       else { await zipLib(); const z = new JSZip(); parts.forEach(p => z.file(p.name, p.blob)); save(await z.generateAsync({ type: 'blob' }), `${cur.m.pk}.zip`); }
       msg(m2, `저장했어요: ${parts.map(p => escH(p.name)).join(', ')} (860 × ${H}px${parts.length > 1 ? ', 높이가 6만px를 넘어 나눔 → ZIP' : ''})`
