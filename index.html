@@ -821,35 +821,83 @@ tr:hover td{background:#F6FAF9;}
       </div>
     </div>
 
-    <!-- MONTHLY KPI -->
+    <!-- MONTHLY KPI — 숙박 월별 KPI (목표·실적: 연결 시트 / 월 상세: 원데이터) -->
     <div class="section" id="sec-kpi">
-      <div class="section-title"><span class="num">01-K</span>월별 KPI · 목표 달성 현황 (2026년)</div>
-      <div class="footnote" style="margin-bottom:14px;">거래액은 예약 생성일 기준, 매출(순이익)은 체크아웃일 기준 놀발수수료 합계입니다. <b>상단 "취소포함/취소미포함" 토글에 따라 거래액·매출(순이익)·목표달성율이 함께 바뀝니다.</b> 상단 공급사/지역 필터도 반영되며, 조회기간(시작일·종료일) 필터와는 무관하게 연중 전체 월을 표시합니다.</div>
-      <div class="footnote" id="kpiFieldMapping" style="margin-bottom:14px; font-family:var(--mono); font-size:11px;"></div>
-      <div class="card">
-        <div class="table-scroll">
-          <table id="tblMonthlyKpi"><thead></thead><tbody></tbody></table>
+      <div class="section-title"><span class="num">01-K</span>월별 KPI · 숙박 목표 달성 현황</div>
+      <style>
+        #kpi2 .kpi2-bar{display:flex; flex-wrap:wrap; gap:8px 14px; align-items:center; margin-bottom:14px; font-size:13px; color:var(--sub);}
+        #kpi2 .kpi2-bar select{padding:6px 10px; border:1px solid var(--line); border-radius:8px; background:#fff; font-size:14px; font-weight:600; color:var(--text);}
+        #kpi2 #kpi2Status{display:flex; flex-wrap:wrap; gap:8px 12px; align-items:center;}
+        #kpi2 .kpi2-chip{padding:3px 10px; border-radius:20px; font-size:12.5px; font-weight:700;}
+        #kpi2 .kpi2-chip.live{background:rgba(180,114,12,.12); color:var(--amber);}
+        #kpi2 .kpi2-chip.done{background:rgba(14,140,127,.12); color:var(--teal);}
+        #kpi2 .kpi2-err{width:100%; color:var(--coral);}
+        #kpi2 .kpi-grid{grid-template-columns:repeat(4,minmax(0,1fr));}
+        @media (max-width:1100px){#kpi2 .kpi-grid{grid-template-columns:repeat(2,minmax(0,1fr));}}
+        @media (max-width:560px){#kpi2 .kpi-grid{grid-template-columns:minmax(0,1fr);}}
+        #kpi2 .kpi .delta{color:var(--sub); font-family:var(--body); font-weight:500;}
+        #kpi2 .kpi .value b{font-size:inherit;}
+        #kpi2 .kpi2-up{color:#1F8A4C;} #kpi2 .kpi2-down{color:var(--coral);}
+        #kpi2 .kpi2-na{color:#A0A7B3;}
+        #kpi2 .kpi2-charts{display:grid; grid-template-columns:1fr 1fr; gap:14px; margin-top:14px;}
+        @media (max-width:1000px){#kpi2 .kpi2-charts{grid-template-columns:minmax(0,1fr);}}
+        #kpi2 .kpi2-gap{margin:4px 0 10px; font-size:13px; color:var(--text);}
+        #kpi2 .kpi2-scroll{overflow-x:auto; -webkit-overflow-scrolling:touch;}
+        #kpi2 table.kpi2-t{width:100%; border-collapse:collapse; font-size:13px; min-width:860px;}
+        #kpi2 table.kpi2-t th{position:sticky; top:0; background:var(--panel-2); color:var(--sub); font-weight:600; font-size:12px; text-align:right; padding:9px 10px; border-bottom:1px solid var(--line); white-space:nowrap;}
+        #kpi2 table.kpi2-t td{padding:9px 10px; text-align:right; border-bottom:1px solid #EEF1F4; font-family:var(--mono); white-space:nowrap;}
+        #kpi2 table.kpi2-t th:first-child, #kpi2 table.kpi2-t td:first-child{text-align:left; position:sticky; left:0; background:#fff; font-family:var(--body); font-weight:600; z-index:1;}
+        #kpi2 table.kpi2-t th:first-child{background:var(--panel-2); z-index:2;}
+        #kpi2 .kpi2-row:not(.future){cursor:pointer;}
+        #kpi2 .kpi2-row:not(.future):hover td{background:rgba(14,140,127,.04);}
+        #kpi2 .kpi2-row.on td{background:rgba(14,140,127,.07);}
+        #kpi2 .kpi2-row.future td{color:#A0A7B3;}
+        #kpi2 .kpi2-caret{display:inline-block; width:14px; color:var(--sub); transition:transform .15s;}
+        #kpi2 .kpi2-row.on .kpi2-caret{transform:rotate(90deg);}
+        #kpi2 .kpi2-tot td{font-weight:700; background:var(--panel-2) !important; border-top:1px solid var(--line);}
+        #kpi2 .kpi2-tot.sub td{font-weight:500; color:var(--sub);}
+        #kpi2 .kpi2-detail > td{padding:0 !important; background:#FBFCFD !important; text-align:left !important; white-space:normal !important; font-family:var(--body) !important; position:static !important;}
+        #kpi2 .kpi2-dt{padding:16px 18px; max-width:100vw;}
+        #kpi2 .kpi2-dt-h{font-size:13px; color:var(--sub); margin-bottom:10px;} #kpi2 .kpi2-dt-h b{color:var(--text);}
+        #kpi2 .kpi2-dt-k{display:flex; flex-wrap:wrap; gap:10px 28px; margin-bottom:12px;}
+        #kpi2 .kpi2-dt-k small{display:block; font-size:12px; color:var(--sub);} #kpi2 .kpi2-dt-k b{font-family:var(--mono); font-size:17px;} #kpi2 .kpi2-dt-k em{display:block; font-style:normal; font-size:12px; color:var(--sub);}
+        #kpi2 .kpi2-dt-t{display:grid; grid-template-columns:1fr 1fr; gap:14px;}
+        @media (max-width:900px){#kpi2 .kpi2-dt-t{grid-template-columns:minmax(0,1fr);}}
+        #kpi2 .kpi2-dt-t table{width:100%; border-collapse:collapse; font-size:12.5px;}
+        #kpi2 .kpi2-dt-t th{font-size:11.5px; color:var(--sub); font-weight:600; text-align:right; padding:6px 8px; border-bottom:1px solid var(--line);}
+        #kpi2 .kpi2-dt-t td{text-align:right; padding:6px 8px; border-bottom:1px solid #EEF1F4; font-family:var(--mono);}
+        #kpi2 .kpi2-dt-t th:first-child, #kpi2 .kpi2-dt-t td:first-child{text-align:left; font-family:var(--body); white-space:normal;}
+        #kpi2 .kpi2-note{margin-top:10px; font-size:12px; color:var(--sub); line-height:1.6;}
+        #kpi2 .kpi2-basis ul{margin:0; padding-left:18px; font-size:12.5px; color:var(--sub); line-height:1.7;}
+        #kpi2 .kpi2-basis b{color:var(--text);}
+        #kpi2 details.kpi2-raw summary{cursor:pointer; font-size:13px; font-weight:600; color:var(--text); padding:6px 0;}
+      </style>
+      <div id="kpi2">
+        <div class="kpi2-bar">
+          <select id="kpi2Year" aria-label="연도"></select>
+          <div id="kpi2Status">연결 시트에서 목표·실적 불러오는 중…</div>
         </div>
-        <div class="footnote" id="kpiMissingFootnote" style="margin-top:10px; color:var(--coral);"></div>
+        <div class="kpi-grid" id="kpi2Cards"></div>
+        <div class="kpi2-charts">
+          <div class="card"><h3>월별 거래액 · 목표 대비 (VAT 포함)</h3><div class="cap">막대: 실적 · 점선: 목표 · 회색 선: 전년 실적 · 실적이 없는 달은 '미집계'</div><div class="chart-box tall"><canvas id="kpi2ChartG"></canvas></div></div>
+          <div class="card"><h3>월별 매출 · 목표 대비 (VAT 미포함)</h3><div class="cap">막대: 실적 · 점선: 목표 · 회색 선: 전년 실적 · 실적이 없는 달은 '미집계'</div><div class="chart-box tall"><canvas id="kpi2ChartR"></canvas></div></div>
+        </div>
+        <div class="card" style="margin-top:14px;">
+          <h3>월별 상세 <small style="font-weight:400; color:var(--sub);">단위 만원 · 달을 누르면 공급사·지역 상세</small></h3>
+          <div class="kpi2-gap" id="kpi2Gap"></div>
+          <div class="kpi2-scroll"><table class="kpi2-t" id="kpi2Table"></table></div>
+        </div>
+        <div class="card kpi2-basis" style="margin-top:14px;">
+          <h3>기준 안내</h3>
+          <div id="kpi2Basis"></div>
+        </div>
+        <details class="kpi2-raw" style="margin-top:14px;">
+          <summary>연결 시트 원본 보기 — 전사(레저·숙박·총판·크루즈) 목표·정산 실적표</summary>
+          <div class="footnote" style="margin:8px 0 12px;">연결 시트 「26년 놀이의발견 KPI 달성 관리(거래액/매출)」 26Y실제 탭을 그대로 옮긴 조회 전용 표예요. 시트에는 '정산 기준'이라고 되어 있지만, 숙박 거래액은 원데이터 예약 생성일·취소 포함 합계와 일치해요(위 기준 안내 참고). 수정은 원본 시트에서 해 주세요.</div>
+          <div class="footnote" id="settlementStatus" style="margin-bottom:12px;"></div>
+          <div id="settlementBlocks"></div>
+        </details>
       </div>
-      <div class="card" style="margin-top:14px;">
-        <h3>월별 거래액 vs 목표거래액</h3>
-        <div class="cap">막대: 실제 거래액(GMV) · 선: 목표거래액</div>
-        <div class="chart-box tall"><canvas id="chartMonthlyKpi"></canvas></div>
-      </div>
-      <div class="card" style="margin-top:14px;">
-        <h3>월별 매출(순이익) vs 목표매출(순이익, VAT별도)</h3>
-        <div class="cap">막대: 실제 매출(순이익, 체크아웃일 기준) · 선: 목표매출(순이익)</div>
-        <div class="chart-box tall"><canvas id="chartMonthlyProfitKpi"></canvas></div>
-      </div>
-
-      <div class="section-title" style="margin-top:26px; font-size:13px;"><span class="num">02-K</span>정산기준 월별 거래액/매출액</div>
-      <div class="footnote" style="margin-bottom:14px;">
-        위 01-K는 로우데이터를 자동 집계한 수치이고, 이 표는 <b>정산 기준으로 별도 관리 중인 실제 수치</b>라 로우데이터 집계와는 다를 수 있습니다
-        (연결 시트: "26년 놀이의발견 KPI 달성 관리(거래액/매출)"). 이 표는 <b>조회 전용</b>이며, 수정은 원본 스프레드시트에서 직접 해주세요.
-      </div>
-      <div class="footnote" id="settlementStatus" style="margin-bottom:12px;"></div>
-      <div id="settlementBlocks"></div>
     </div>
 
     <!-- SALES -->
@@ -3172,103 +3220,243 @@ function computeAndRenderCustomer(){
     dupGroups, {count:fmtNum, cancelled:fmtNum, cancelRate:fmtPct});
 }
 
-// ---------------- MONTHLY KPI (연간 목표 달성 현황) ----------------
-// 2026년 월별 목표 거래액(GMV). MD 팀장이 전달한 값을 그대로 반영했습니다.
-const MONTHLY_GOALS = {
-  '2026-01': 600000000,
-  '2026-02': 351560795,
-  '2026-03': 393982607,
-  '2026-04': 422164706,
-  '2026-05': 509061709,
-  '2026-06': 738956335,
-  '2026-07': 692122722,
-  '2026-08': 702201684,
-  '2026-09': 645616836,
-  '2026-10': 478508309,
-  '2026-11': 532925391,
-  '2026-12': 1029451894,
-};
-// 2026년 월별 목표매출(순이익, VAT별도). MD 팀장이 전달한 값을 그대로 반영했습니다.
-const MONTHLY_PROFIT_GOALS = {
-  '2026-01': 39960000,
-  '2026-02': 23413949,
-  '2026-03': 26239242,
-  '2026-04': 28116169,
-  '2026-05': 33903510,
-  '2026-06': 49214492,
-  '2026-07': 46095373,
-  '2026-08': 46766632,
-  '2026-09': 42998081,
-  '2026-10': 31868653,
-  '2026-11': 35492831,
-  '2026-12': 68561496,
-};
+// ---------------- MONTHLY KPI (월별 KPI · 숙박) ----------------
+// 목표·실적은 연결 시트 「26년 놀이의발견 KPI 달성 관리(거래액/매출)」에서 그때그때 읽는다(값을 코드에 적지 않음).
+//  · 2026 목표·실적: 「26Y실제」 탭(gid 113879236) C2:P31 — 거래액 목표 / 매출액(vat별도) 목표 / 거래액 실적 / 매출액(VAT별도) 실적 / 매출액(VAT포함) 실적
+//  · 2024·2025 실적: 「매출히스토리」 탭 B2:P27 — 24y·25y 의 「숙박」 거래 / 부가세미포함 매출
+//  기준(2026-12-03 팀장 확인): 거래액 = VAT 포함, 매출 = VAT 미포함. 시트의 거래액은 원데이터 판매가를 예약 생성일·취소 포함으로 더한 값과 월별 ±1.5% 안에서 일치.
+//  원데이터(DERIVED/SCOPE)는 월 상세 분석(공급사·지역 기여, 취소율)에만 쓴다 — 공급사·지역 필터는 여기에만 적용.
+const KPI_SHEET = '1RsqUQJdU72dawgycC2wCKlfoD_PHsf9ywEkBrElRa0Y';
+const KPI_CUR_GID = '113879236';
+const KPI_HIST_SHEET = '매출히스토리';
+let KPI_SRC = null, KPI_LOAD = null, KPI_YEAR = null, KPI_OPEN = null, KPI_ERR = '';
+
+function kpiGviz(sel, range){
+  return new Promise((ok, bad) => {
+    const cb = '__kpiCb_' + Math.random().toString(36).slice(2);
+    const s = document.createElement('script');
+    const t = setTimeout(() => { delete window[cb]; s.remove(); bad(new Error('시트 응답이 없어요(15초)')); }, 15000);
+    window[cb] = (json) => {
+      clearTimeout(t); delete window[cb]; s.remove();
+      if(json.status === 'error') return bad(new Error(json.errors?.[0]?.detailed_message || '시트 오류'));
+      ok(json.table.rows.map(r => (r.c || []).map(c => c ? (c.f ?? c.v ?? '') : '')));
+    };
+    s.src = `https://docs.google.com/spreadsheets/d/${KPI_SHEET}/gviz/tq?tqx=out:json;responseHandler:${cb}&${sel}&range=${range}&headers=0&t=${Date.now()}`;
+    s.onerror = () => { clearTimeout(t); delete window[cb]; bad(new Error('시트에 접근할 수 없어요(공유 설정 확인)')); };
+    document.body.appendChild(s);
+  });
+}
+// 빈칸은 null(미집계) — 0으로 바꾸지 않는다. 숫자가 아닌 값(#REF! 등)은 NaN 으로 두고 화면에 '오류'로 표시
+function kpiNum(v){
+  const t = String(v ?? '').replace(/,/g, '').trim();
+  if(t === '') return null;
+  const n = Number(t);
+  return isFinite(n) ? n : NaN;
+}
+const kpiRow = (r, from) => ({ m: Array.from({length:12}, (_, i) => kpiNum(r[from + i])), ttl: kpiNum(r[from + 12]) });
+
+function kpiParse(cur, hist){
+  // 26Y실제: 「거래액」「매출액(…)」 행이 소표 머리글. 소표 제목 순서로 목표/실적을 가른다.
+  const secs = [];
+  cur.forEach((r) => {
+    const lab = String(r[0] || '').trim();
+    // (gviz는 숫자 열의 '1월' 같은 글자 머리글을 비워서 보내므로, 제목 글자로 소표를 가른다)
+    if(/^(거래액|매출액)/.test(lab)){ secs.push({ title: lab, stay: null }); return; }
+    if(lab === '(숙박)' && secs.length && !secs[secs.length - 1].stay) secs[secs.length - 1].stay = kpiRow(r, 1);
+  });
+  const isG = (s) => /^거래액/.test(s.title), isRevEx = (s) => /매출액\s*\(vat\s*별도\)/i.test(s.title), isRevIn = (s) => /매출액\s*\(vat\s*포함\)/i.test(s.title);
+  const gs = secs.filter(isG), rs = secs.filter(isRevEx), ri = secs.find(isRevIn);
+  if(gs.length < 2 || rs.length < 2 || !gs[0].stay || !gs[1].stay || !rs[0].stay || !rs[1].stay) throw new Error('26Y실제 탭에서 숙박 목표/실적 행을 찾지 못했어요(표 구조가 바뀌었는지 확인)');
+  const years = {
+    2026: { tgtGmv: gs[0].stay, tgtRev: rs[0].stay, gmv: gs[1].stay, rev: rs[1].stay, revVat: ri && ri.stay,
+      src: { tgtGmv: `26Y실제 「${gs[0].title}」 소표 (숙박)`, tgtRev: `26Y실제 「${rs[0].title}」 소표 (숙박)`, gmv: `26Y실제 「${gs[1].title}」 실적 소표 (숙박)`, rev: `26Y실제 「${rs[1].title}」 실적 소표 (숙박)` } },
+  };
+  // 매출히스토리: 24y/25y 블록의 「거래」·「매출」(부가세미포함) 아래 「숙박」 행
+  let yr = null, sec = null, revTag = '';
+  hist.forEach((r) => {
+    const a = String(r[0] || '').trim(), b = String(r[1] || '').trim();
+    const ym = a.match(/^(\d{2})\s*y$/i);
+    if(ym){ yr = 2000 + +ym[1]; }
+    if(b === '거래' || b === '매출'){ sec = b; if(b === '매출') revTag = a; return; }
+    if(b === '숙박' && yr && sec){
+      const o = (years[yr] = years[yr] || { src: {} });
+      if(sec === '거래' && !o.gmv){ o.gmv = kpiRow(r, 2); o.src.gmv = `매출히스토리 ${yr % 100}y 「거래」 숙박`; }
+      if(sec === '매출' && !o.rev){ o.rev = kpiRow(r, 2); o.src.rev = `매출히스토리 ${yr % 100}y 「매출」(${revTag || '표기 없음'}) 숙박`; o.revTag = revTag; }
+    }
+  });
+  // 시트 TTL 과 월 합계가 맞는지 (안 맞으면 경고)
+  const warn = [];
+  Object.entries(years).forEach(([y, o]) => ['tgtGmv','tgtRev','gmv','rev'].forEach((k) => {
+    const s = o[k]; if(!s || s.ttl == null || isNaN(s.ttl)) return;
+    const sum = s.m.reduce((a, v) => a + (v && isFinite(v) ? v : 0), 0);
+    if(Math.abs(sum - s.ttl) > 2) warn.push(`${y} ${k} 월 합계 ${fmtWonShort(sum)} ≠ 시트 합계 ${fmtWonShort(s.ttl)}`);
+    if(s.m.some((v) => v != null && isNaN(v))) warn.push(`${y} ${k}에 숫자가 아닌 칸(수식 오류 등)이 있어요`);
+  }));
+  return { years, warn, at: new Date() };
+}
+
+function kpiLoad(force){
+  if(KPI_SRC && !force) return Promise.resolve(KPI_SRC);
+  if(KPI_LOAD && !force) return KPI_LOAD;
+  KPI_LOAD = Promise.all([kpiGviz('gid=' + KPI_CUR_GID, 'C2:P31'), kpiGviz('sheet=' + encodeURIComponent(KPI_HIST_SHEET), 'B2:P27')])
+    .then(([cur, hist]) => { KPI_SRC = kpiParse(cur, hist); KPI_ERR = ''; return KPI_SRC; })
+    .catch((e) => { KPI_ERR = e.message || String(e); throw e; })
+    .finally(() => { KPI_LOAD = null; });
+  return KPI_LOAD;
+}
+
+// 표시 형식 — 카드는 억(소수 2자리), 표는 만원(정수, 천 단위 구분)으로 통일
+const kEok = (n) => n == null ? '미집계' : isNaN(n) ? '오류' : (n / 1e8).toFixed(2) + '억';
+const kMan = (n) => n == null ? '' : isNaN(n) ? '오류' : Math.round(n / 1e4).toLocaleString('ko-KR');
+const kPct = (r) => r == null || !isFinite(r) ? '-' : (r * 100).toFixed(1) + '%';
+const kSigned = (r) => r == null || !isFinite(r) ? '-' : (r >= 0 ? '+' : '') + (r * 100).toFixed(1) + '%';
+function kRate(r){
+  if(r == null || !isFinite(r)) return '<span class="kpi2-na">-</span>';
+  const [cls, txt] = r >= 1 ? ['ok', '달성'] : r >= 0.9 ? ['warn', '근접'] : ['bad', '미달'];
+  return `<span class="badge ${cls}">${kPct(r)} ${txt}</span>`;
+}
+const kSum = (arr, n) => arr ? arr.slice(0, n).reduce((a, v) => a + (v && isFinite(v) ? v : 0), 0) : null;
 
 function computeAndRenderMonthlyKpi(){
-  renderFieldMapping();
-  // 날짜(조회기간) 필터와 무관하게 SCOPE(공급사/지역 필터만 적용) 기준으로 연중 전체 월을 집계합니다.
-  // 상단의 취소포함/미포함 토글을 그대로 따릅니다 — 토글을 바꾸면 거래액/매출(순이익)/달성율이 함께 바뀝니다.
-  const byMonthGmv = {};
-  SCOPE.forEach(d=>{
-    if(!FILTERS.includeCancelled && d.cancelled) return;
-    const k = d.created.getFullYear()+'-'+String(d.created.getMonth()+1).padStart(2,'0');
-    byMonthGmv[k] = (byMonthGmv[k]||0) + d.price;
-  });
-  const byMonthProfit = {};
-  SCOPE.forEach(d=>{
-    if(!d.checkout) return;
-    if(!FILTERS.includeCancelled && d.cancelled) return;
-    const k = d.checkout.getFullYear()+'-'+String(d.checkout.getMonth()+1).padStart(2,'0');
-    byMonthProfit[k] = (byMonthProfit[k]||0) + d.profit;
-  });
-
-  const months = Object.keys(MONTHLY_GOALS).sort();
-  const rows = months.map(k=>{
-    const [y,m] = k.split('-');
-    const gmv = byMonthGmv[k] || 0;
-    const profit = byMonthProfit[k] || 0;
-    const goal = MONTHLY_GOALS[k];
-    const rate = goal ? gmv/goal : null;
-    const profitGoal = MONTHLY_PROFIT_GOALS[k] != null ? MONTHLY_PROFIT_GOALS[k] : null;
-    const profitRate = profitGoal ? profit/profitGoal : null;
-    return {key:k, month:`${y}.${m}`, gmv, profit, goal, rate, profitGoal, profitRate};
-  });
-  const totalGmv = rows.reduce((a,r)=>a+r.gmv,0);
-  const totalProfit = rows.reduce((a,r)=>a+r.profit,0);
-  const totalGoal = rows.reduce((a,r)=>a+r.goal,0);
-  const totalRate = totalGoal ? totalGmv/totalGoal : null;
-  const totalProfitGoal = rows.reduce((a,r)=>a+(r.profitGoal||0),0);
-  const totalProfitRate = totalProfitGoal ? totalProfit/totalProfitGoal : null;
-
-  // 표
-  const table = document.getElementById('tblMonthlyKpi');
-  if(table){
-    const thead = table.querySelector('thead'), tbody = table.querySelector('tbody');
-    thead.innerHTML = '<tr><th>월</th><th>거래액</th><th>목표거래액</th><th>목표달성율</th><th>매출(순이익)</th><th>목표매출(순이익,VAT별도)</th><th>순이익목표달성율</th></tr>';
-    const rateBadge = (r)=>{
-      if(r==null) return '-';
-      const cls = r>=1 ? 'ok' : (r>=0.8 ? 'warn' : 'bad');
-      return `<span class="badge ${cls}">${fmtPct(r)}</span>`;
-    };
-    tbody.innerHTML = rows.map(r=>`
-      <tr><td>${r.month}</td><td>${fmtWonShort(r.gmv)}원</td><td>${fmtWonShort(r.goal)}원</td><td>${rateBadge(r.rate)}</td><td>${fmtWonShort(r.profit)}원</td><td>${r.profitGoal!=null? fmtWonShort(r.profitGoal)+'원' : '-'}</td><td>${rateBadge(r.profitRate)}</td></tr>
-    `).join('') + `
-      <tr style="font-weight:700; background:rgba(47,211,196,0.06);"><td>합계</td><td>${fmtWonShort(totalGmv)}원</td><td>${fmtWonShort(totalGoal)}원</td><td>${rateBadge(totalRate)}</td><td>${fmtWonShort(totalProfit)}원</td><td>${fmtWonShort(totalProfitGoal)}원</td><td>${rateBadge(totalProfitRate)}</td></tr>
-    `;
+  const root = document.getElementById('kpi2');
+  if(!root) return;
+  if(!KPI_SRC){
+    document.getElementById('kpi2Status').innerHTML = KPI_ERR ? `<span class="kpi2-err">⚠ 연결 시트를 못 읽었어요: ${KPI_ERR} <button class="btn" type="button" onclick="kpiLoad(true).then(computeAndRenderMonthlyKpi).catch(computeAndRenderMonthlyKpi)">다시 시도</button></span>` : '연결 시트에서 목표·실적 불러오는 중…';
+    kpiLoad().then(computeAndRenderMonthlyKpi).catch(computeAndRenderMonthlyKpi);
+    return;
   }
-  const foot = document.getElementById('kpiMissingFootnote');
-  if(foot) foot.innerHTML = '';
+  const Y = KPI_SRC.years;
+  const ys = Object.keys(Y).map(Number).filter((y) => Y[y].gmv).sort((a, b) => b - a);
+  if(!KPI_YEAR || !Y[KPI_YEAR]) KPI_YEAR = ys[0];
+  const sel = document.getElementById('kpi2Year');
+  sel.innerHTML = ys.map((y) => `<option value="${y}"${y === KPI_YEAR ? ' selected' : ''}>${y}년</option>`).join('');
+  sel.onchange = () => { KPI_YEAR = +sel.value; KPI_OPEN = null; computeAndRenderMonthlyKpi(); };
+  const y = KPI_YEAR, o = Y[y], p = Y[y - 1] || null;
+  // 실적이 들어온 마지막 월 = 진행 기준. 그 뒤 달은 미집계(예정)
+  let last = 0; o.gmv.m.forEach((v, i) => { if(v != null) last = i + 1; });
+  const done = last === 12;
+  const range = last ? (last === 1 ? '1월' : `1~${last}월`) : '실적 없음';
+  document.getElementById('kpi2Status').innerHTML =
+    `<span class="kpi2-chip ${done ? 'done' : 'live'}">${done ? '확정 (1~12월)' : `진행 중 · ${range} 실적`}</span>` +
+    `<span>출처: 연결 시트 「26년 놀이의발견 KPI 달성 관리」 · 불러온 시각 ${KPI_SRC.at.toLocaleString('ko-KR', { month:'numeric', day:'numeric', hour:'2-digit', minute:'2-digit' })}</span>` +
+    `<button class="btn" type="button" id="kpi2Reload" style="padding:3px 10px;">↻ 시트 다시 읽기</button>` +
+    (KPI_SRC.warn.length ? `<div class="kpi2-err">⚠ ${KPI_SRC.warn.join(' / ')}</div>` : '');
+  document.getElementById('kpi2Reload').onclick = () => { document.getElementById('kpi2Status').textContent = '다시 읽는 중…'; kpiLoad(true).then(computeAndRenderMonthlyKpi).catch(computeAndRenderMonthlyKpi); };
 
-  // 차트: 거래액(막대) vs 목표거래액(선) — 상단 토글에 따라 취소포함/미포함이 함께 반영됨
-  renderChart('chartMonthlyKpi','bar', rows.map(r=>r.month), [
-    {label:'거래액', data:rows.map(r=>r.gmv), backgroundColor:PALETTE[0]},
-    {label:'목표거래액', data:rows.map(r=>r.goal), type:'line', borderColor:PALETTE[3], backgroundColor:'rgba(240,102,92,0.08)', borderDash:[5,4], pointRadius:3, tension:0}
-  ]);
-  // 차트: 매출(순이익, 막대) vs 목표매출(순이익, 선)
-  renderChart('chartMonthlyProfitKpi','bar', rows.map(r=>r.month), [
-    {label:'매출(순이익)', data:rows.map(r=>r.profit), backgroundColor:PALETTE[2]},
-    {label:'목표매출(순이익)', data:rows.map(r=>r.profitGoal), type:'line', borderColor:PALETTE[3], backgroundColor:'rgba(240,102,92,0.08)', borderDash:[5,4], pointRadius:3, tension:0}
-  ]);
+  // ── 1. 요약 ──
+  const hasT = !!o.tgtGmv;
+  const gYtd = kSum(o.gmv.m, last), rYtd = kSum(o.rev && o.rev.m, last);
+  const tgYtd = hasT ? kSum(o.tgtGmv.m, last) : null, trYtd = hasT ? kSum(o.tgtRev.m, last) : null;
+  const tgYear = hasT ? kSum(o.tgtGmv.m, 12) : null, trYear = hasT ? kSum(o.tgtRev.m, 12) : null;
+  const pg = p && p.gmv ? kSum(p.gmv.m, last) : null, pr = p && p.rev ? kSum(p.rev.m, last) : null;
+  const card = (label, value, lines) => `<div class="kpi"><div class="label">${label}</div><div class="value">${value}</div>${lines.map((l) => `<div class="delta flat">${l}</div>`).join('')}</div>`;
+  const yoy = (a, b) => (a != null && b) ? a / b - 1 : null;
+  const yoyTxt = (r) => r == null ? '전년 자료 없음' : `<b class="${r >= 0 ? 'kpi2-up' : 'kpi2-down'}">${kSigned(r)} ${r >= 0 ? '증가' : '감소'}</b>`;
+  const cards = [];
+  cards.push(card(`거래액 ${done ? '연간' : '누계'} (${range}) · VAT 포함`, kEok(gYtd),
+    hasT ? [`같은 기간 목표 ${kEok(tgYtd)} 대비 ${kRate(tgYtd ? gYtd / tgYtd : null)}`, `연간 목표 ${kEok(tgYear)} 중 ${kPct(gYtd / tgYear)} 진행 · 남은 목표 ${kEok(Math.max(0, tgYear - gYtd))}`] : ['이 해는 시트에 목표가 없어요']));
+  cards.push(card(`매출 ${done ? '연간' : '누계'} (${range}) · VAT 미포함`, kEok(rYtd),
+    hasT ? [`같은 기간 목표 ${kEok(trYtd)} 대비 ${kRate(trYtd ? rYtd / trYtd : null)}`, `연간 목표 ${kEok(trYear)} 중 ${kPct(rYtd / trYear)} 진행 · 남은 목표 ${kEok(Math.max(0, trYear - rYtd))}`] : ['이 해는 시트에 목표가 없어요']));
+  cards.push(card(`전년 동기 대비 거래액 (${y - 1}년 ${range})`, p ? yoyTxt(yoy(gYtd, pg)) : '-', [p ? `${y - 1}년 같은 기간 ${kEok(pg)} → ${kEok(gYtd)}` : '비교할 전년 자료가 시트에 없어요']));
+  cards.push(card(`전년 동기 대비 매출 (${y - 1}년 ${range})`, p && p.rev ? yoyTxt(yoy(rYtd, pr)) : '-', [p && p.rev ? `${y - 1}년 같은 기간 ${kEok(pr)} → ${kEok(rYtd)}` : '비교할 전년 자료가 시트에 없어요']));
+  document.getElementById('kpi2Cards').innerHTML = cards.join('');
+
+  // ── 2. 월별 추이 (미집계 달은 막대 없음 + 라벨 '미집계') ──
+  const labels = Array.from({length:12}, (_, i) => (i + 1) + '월' + (i >= last ? ' (미집계)' : ''));
+  kpiChart('kpi2ChartG', labels, o.gmv.m, hasT ? o.tgtGmv.m : null, p && p.gmv ? p.gmv.m : null, y, last);
+  kpiChart('kpi2ChartR', labels, o.rev ? o.rev.m : [], hasT ? o.tgtRev.m : null, p && p.rev ? p.rev.m : null, y, last);
+
+  // ── 3. 월별 상세표 ──
+  const rows = Array.from({length:12}, (_, i) => {
+    const g = o.gmv.m[i], r = o.rev ? o.rev.m[i] : null, tg = hasT ? o.tgtGmv.m[i] : null, tr = hasT ? o.tgtRev.m[i] : null;
+    const pgm = p && p.gmv ? p.gmv.m[i] : null;
+    const open = i < last;
+    return { i, g, r, tg, tr, pgm, open,
+      gr: open && tg ? g / tg : null, rr: open && tr && r != null ? r / tr : null,
+      gap: open && tg != null && g != null ? g - tg : null, yoy: open && pgm ? g / pgm - 1 : null };
+  });
+  const worst = rows.filter((x) => x.gap != null && x.gap < 0).sort((a, b) => a.gap - b.gap).slice(0, 3);
+  document.getElementById('kpi2Gap').innerHTML = !hasT ? '' : worst.length
+    ? `목표와 가장 크게 벌어진 달 (거래액): ${worst.map((x) => `<b>${x.i + 1}월</b> ${kEok(-x.gap)} 부족 (${kPct(x.gr)})`).join(' · ')}`
+    : `${range} 모든 달이 거래액 목표를 넘었어요.`;
+  const cell = (v, open) => open ? (v == null ? '<span class="kpi2-na">빈칸</span>' : kMan(v)) : '<span class="kpi2-na">미집계</span>';
+  const head = `<tr><th>월</th>${hasT ? '<th>목표 거래액</th>' : ''}<th>거래액 실적</th>${hasT ? '<th>달성률</th><th>목표 대비 차이</th>' : ''}<th>전년 동월</th><th>전년비</th>${hasT ? '<th>목표 매출</th>' : ''}<th>매출 실적</th>${hasT ? '<th>매출 달성률</th>' : ''}</tr>`;
+  const body = rows.map((x) => {
+    const tr = `<tr class="kpi2-row${x.open ? '' : ' future'}${KPI_OPEN === x.i ? ' on' : ''}" data-m="${x.i}" ${x.open ? 'tabindex="0" title="눌러서 월 상세 분석"' : ''}>
+      <td>${x.open ? '<span class="kpi2-caret">▸</span>' : ''}${x.i + 1}월${worst.includes(x) ? ' <span class="badge bad">격차 큼</span>' : ''}</td>
+      ${hasT ? `<td>${kMan(x.tg)}</td>` : ''}<td><b>${cell(x.g, x.open)}</b></td>
+      ${hasT ? `<td>${x.open ? kRate(x.gr) : ''}</td><td class="${x.gap < 0 ? 'kpi2-down' : 'kpi2-up'}">${x.gap == null ? '' : (x.gap >= 0 ? '+' : '') + kMan(x.gap)}</td>` : ''}
+      <td>${x.pgm == null ? '<span class="kpi2-na">-</span>' : kMan(x.pgm)}</td><td class="${x.yoy < 0 ? 'kpi2-down' : 'kpi2-up'}">${x.open ? kSigned(x.yoy) : ''}</td>
+      ${hasT ? `<td>${kMan(x.tr)}</td>` : ''}<td>${cell(x.r, x.open)}</td>${hasT ? `<td>${x.open ? kRate(x.rr) : ''}</td>` : ''}</tr>`;
+    return tr + (KPI_OPEN === x.i ? `<tr class="kpi2-detail"><td colspan="${hasT ? 10 : 5}">${kpiDetail(y, x.i, x.g)}</td></tr>` : '');
+  }).join('');
+  const tot = `<tr class="kpi2-tot"><td>${range} 누계</td>${hasT ? `<td>${kMan(tgYtd)}</td>` : ''}<td><b>${kMan(gYtd)}</b></td>${hasT ? `<td>${kRate(tgYtd ? gYtd / tgYtd : null)}</td><td class="${gYtd - tgYtd < 0 ? 'kpi2-down' : 'kpi2-up'}">${(gYtd - tgYtd >= 0 ? '+' : '') + kMan(gYtd - tgYtd)}</td>` : ''}<td>${kMan(pg)}</td><td>${kSigned(yoy(gYtd, pg))}</td>${hasT ? `<td>${kMan(trYtd)}</td>` : ''}<td>${kMan(rYtd)}</td>${hasT ? `<td>${kRate(trYtd ? rYtd / trYtd : null)}</td>` : ''}</tr>`
+    + (hasT && !done ? `<tr class="kpi2-tot sub"><td>연간 목표</td><td>${kMan(tgYear)}</td><td colspan="5"></td><td>${kMan(trYear)}</td><td colspan="2"></td></tr>` : '');
+  const tbl = document.getElementById('kpi2Table');
+  tbl.innerHTML = `<thead>${head}</thead><tbody>${body}${tot}</tbody>`;
+  tbl.querySelectorAll('.kpi2-row:not(.future)').forEach((tr) => {
+    const go = () => { const m = +tr.dataset.m; KPI_OPEN = KPI_OPEN === m ? null : m; computeAndRenderMonthlyKpi(); };
+    tr.addEventListener('click', go);
+    tr.addEventListener('keydown', (e) => { if(e.key === 'Enter' || e.key === ' '){ e.preventDefault(); go(); } });
+  });
+
+  // ── 5. 기준 안내 ──
+  const flt = [];
+  if(FILTERS.supplier) flt.push('공급사 ' + escapeHtml(FILTERS.supplier));
+  if(FILTERS.region) flt.push('지역 ' + escapeHtml(FILTERS.region));
+  document.getElementById('kpi2Basis').innerHTML = `<ul>
+    <li><b>거래액</b> — VAT 포함 판매가 합계. 시트(${o.src.gmv})에는 집계 기준이 적혀 있지 않지만, 원데이터를 <b>예약 생성일 기준·취소 포함</b>으로 더한 값과 2024~2026 모든 달이 ±1.5% 안에서 일치해요. 그래서 이 화면의 거래액·달성률은 취소 포함 기준이에요.</li>
+    <li><b>매출</b> — VAT 미포함. ${y}년: ${o.src.rev || '시트 없음'}. 시트에 매출 집계 기준일(체크아웃일·정산일)이 적혀 있지 않아 <b>확인 필요</b>. 목표 매출은 VAT 미포함으로 확정(2026-12-03 확인)했고, VAT 포함 실적과는 섞어 계산하지 않아요.</li>
+    <li><b>전년 동기</b> — ${y}년 ${range}와 ${y - 1}년 ${range}를 같은 월 범위로 비교. 실적이 없는 달은 0이 아닌 '미집계'로 두고 계산에서 빼요.</li>
+    <li><b>필터</b> — 상단 조회기간·공급사·지역·취소 토글은 시트 값(요약·추이·상세표)에 <b>적용되지 않아요</b>. 월 상세 분석만 원데이터라 공급사·지역 필터를 따르고(${flt.length ? '지금: ' + flt.join(', ') : '지금: 전체'}), 취소는 포함·제외를 둘 다 보여줘요.</li>
+    <li><b>출처</b> — 목표: ${hasT ? o.src.tgtGmv + ' · ' + o.src.tgtRev : '없음'}. 실적: ${o.src.gmv}. 불러온 시각 ${KPI_SRC.at.toLocaleString('ko-KR')}. 시트에 따로 '기준일'은 없어서 실적이 들어온 마지막 달(${range})을 기준으로 삼아요.</li>
+  </ul>`;
+}
+
+function kpiChart(id, labels, act, tgt, prev, y, last){
+  const ctx = document.getElementById(id);
+  if(!ctx) return;
+  const ex = Chart.getChart && Chart.getChart(ctx); if(ex) ex.destroy();
+  const ds = [{ label: `${y} 실적`, data: act.map((v, i) => (i < last && v != null && isFinite(v) ? v : null)), backgroundColor: PALETTE[0], order: 2 }];
+  if(tgt) ds.push({ label: `${y} 목표`, data: tgt.map((v) => (v != null && isFinite(v) ? v : null)), type: 'line', borderColor: PALETTE[3], backgroundColor: 'transparent', borderDash: [5, 4], pointRadius: 3, tension: 0, order: 1 });
+  if(prev) ds.push({ label: `${y - 1} 실적`, data: prev.map((v) => (v != null && isFinite(v) ? v : null)), type: 'line', borderColor: '#A0A7B3', backgroundColor: 'transparent', pointRadius: 2, borderWidth: 1.5, tension: 0, order: 0 });
+  const opts = chartBase();
+  opts.scales.y.ticks.callback = (v) => (v / 1e8).toFixed(v >= 1e8 ? 1 : 2) + '억';
+  opts.plugins.tooltip.callbacks = { label: (c) => `${c.dataset.label}: ${c.parsed.y == null ? '미집계' : Math.round(c.parsed.y).toLocaleString('ko-KR') + '원'}` };
+  opts.plugins.datalabels = { display: false };
+  CHARTS[id] = new Chart(ctx, { type: 'bar', data: { labels, datasets: ds }, options: opts });
+}
+
+// ── 4. 월 상세 분석 (원데이터 · 예약 생성일 기준 · 공급사/지역 필터 적용) ──
+function kpiDetail(y, mi, sheetG){
+  const inM = (d, yy) => d.created && d.created.getFullYear() === yy && d.created.getMonth() === mi;
+  const cur = SCOPE.filter((d) => inM(d, y)), prev = SCOPE.filter((d) => inM(d, y - 1));
+  const sum = (a) => a.reduce((s, d) => s + (d.price || 0), 0);
+  const gIn = sum(cur), gEx = sum(cur.filter((d) => !d.cancelled)), pIn = sum(prev);
+  const cRate = gIn ? 1 - gEx / gIn : null;
+  const filtered = !!(FILTERS.supplier || FILTERS.region);
+  const diff = sheetG && !filtered ? gIn / sheetG - 1 : null;
+  const by = (arr, key) => { const o = {}; arr.forEach((d) => { const k = d[key] || '(미기재)'; o[k] = (o[k] || 0) + (d.price || 0); }); return o; };
+  const contrib = (key, n) => {
+    const a = by(cur, key), b = by(prev, key), ch = gIn - pIn;
+    return [...new Set([...Object.keys(a), ...Object.keys(b)])].map((k) => ({ k, a: a[k] || 0, b: b[k] || 0, d: (a[k] || 0) - (b[k] || 0) }))
+      .sort((x, z) => Math.abs(z.d) - Math.abs(x.d)).slice(0, n)
+      .map((r) => `<tr><td>${escapeHtml(r.k)}</td><td>${kMan(r.a)}</td><td>${kMan(r.b)}</td><td class="${r.d < 0 ? 'kpi2-down' : 'kpi2-up'}">${(r.d >= 0 ? '+' : '') + kMan(r.d)}</td><td>${ch ? kPct(r.d / ch) : '-'}</td></tr>`).join('');
+  };
+  const th = (t) => `<thead><tr><th>${t}</th><th>${y}.${mi + 1}</th><th>${y - 1}.${mi + 1}</th><th>증감</th><th>증감 중 비중</th></tr></thead>`;
+  return `<div class="kpi2-dt">
+    <div class="kpi2-dt-h"><b>${y}년 ${mi + 1}월 상세</b> — 원데이터(예약 생성일 기준)${filtered ? ' · 공급사/지역 필터 적용 중' : ''} · 단위 만원</div>
+    <div class="kpi2-dt-k">
+      <div><small>취소 포함 거래액</small><b>${kMan(gIn)}</b>${diff != null ? `<em>시트 실적과 ${kSigned(diff)} 차이</em>` : filtered ? '<em>필터 적용 중이라 시트와 비교 안 함</em>' : ''}</div>
+      <div><small>취소 제외 거래액</small><b>${kMan(gEx)}</b><em>취소율 ${kPct(cRate)}</em></div>
+      <div><small>전년 동월 (취소 포함)</small><b>${kMan(pIn)}</b><em>${pIn ? kSigned(gIn / pIn - 1) : '-'}</em></div>
+    </div>
+    <div class="kpi2-dt-t">
+      <table>${th('공급사 (증감 큰 순)')}<tbody>${contrib('supplier', 6)}</tbody></table>
+      <table>${th('지역')}<tbody>${contrib('region1', 6)}</tbody></table>
+    </div>
+    <p class="kpi2-note">증감 중 비중은 전년 동월 대비 늘거나 준 금액이 어디서 났는지 나눠 본 값이에요. 이것만으로 원인을 단정할 수 없어 <b>원인 확인 필요</b>로 봐 주세요. 엑셀에는 2026년 공급사·지역별 자료가 없어서 원데이터로만 계산했어요.</p>
+  </div>`;
 }
 
 // ---------------- COUPON ----------------
