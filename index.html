@@ -9,7 +9,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/chartjs-plugin-datalabels/2.2.0/chartjs-plugin-datalabels.min.js"></script>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable.min.css" crossorigin="anonymous"><!-- crossorigin 필수: 없으면 소구 이미지 JPG 다운로드(html-to-image)가 이 폰트를 못 읽어 맑은 고딕으로 나옴 -->
 <link rel="stylesheet" href="sogu/sogu.css?v=20261204a">
-<script src="sogu/sogu.js?v=20261019b"></script><!-- 엔진 수정 시 v 값을 바꿔야 브라우저 캐시를 안 탐 -->
+<script src="sogu/sogu.js?v=20261204b"></script><!-- 엔진 수정 시 v 값을 바꿔야 브라우저 캐시를 안 탐 -->
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" crossorigin="anonymous"><!-- 상세페이지 최종본 글꼴(Pretendard 고정 굵기), JPG 변환에 필요해 crossorigin -->
 <link rel="stylesheet" href="detail/short.css?v=20261124a">
 <link rel="stylesheet" href="detail/edit.css?v=20261203e">
@@ -1266,7 +1266,7 @@ tr:hover td{background:#F6FAF9;}
               <input type="text" id="suChip2" placeholder="키즈클래스 1+1 제공" aria-label="칩 2">
               <input type="text" id="suChip3" placeholder="주중 1시간 레이트 체크아웃" aria-label="칩 3">
             </div>
-            <p class="su-hint">칩은 혜택 이름만(예: <code>닭강정 세트 제공</code>), 이용 조건·유료 여부·포함 내용은 아래 카드 제목/설명에 구체적으로. 비운 칸은 소구포인트 순서대로 채워져요. 아이콘은 들어가지 않고 자리만 비워둬요(직접 넣기).</p>
+            <p class="su-hint"><b>줄바꿈은 앞뒤를 띄운 <code> / </code></b> — 예: <code>주중 1시간 / 레이트 체크아웃</code> → 두 줄 (붙여 쓴 <code>12/25</code>, <code>선착순/신규가입</code>은 그대로). 칩은 혜택 이름만(예: <code>닭강정 세트 제공</code>), 이용 조건·유료 여부·포함 내용은 아래 카드 제목/설명에 구체적으로. 비운 칸은 소구포인트 순서대로 채워져요. 아이콘은 들어가지 않고 자리만 비워둬요(직접 넣기).</p>
 
             <h4>④ 소구 카드 (자동 포인트 + 직접 만든 카드)</h4>
             <button class="btn" id="suAutoAll" type="button" style="padding:4px 9px; margin-bottom:4px">자동 포인트 모두 빼기 (직접 만들기)</button>
@@ -4883,7 +4883,7 @@ loadData();
 
   function over(){
     const v = (id) => $(id).value.trim();
-    const chipIn = ['suChip1','suChip2','suChip3'].map(v); // 비운 칸은 엔진이 소구포인트로 채운다
+    const chipIn = ['suChip1','suChip2','suChip3'].map(v).map(t => t.replace(/\s+\/\s+/g, '\n')); // 비운 칸은 엔진이 소구포인트로 채운다 · 앞뒤 띄운 「 / 」만 줄바꿈 (12/25·선착순/신규 같은 건 그대로)
     const pim = {};
     for (const k in pointImages) { const e = toEngine(pointImages[k]); if (e !== '') pim[k] = e; }
     const o = {

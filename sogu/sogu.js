@@ -339,7 +339,7 @@
         <p class="sg-h2 sg-fit">${mark(m.hook2)}</p>
         <p class="sg-h1 sg-fit">${mark(m.hook1)}</p>
       </div>
-      ${m.chips.length ? `<div class="sg-chips">${m.chips.map((c) => `<div class="sg-chip"><i aria-hidden="true"></i><b>${esc(c.label)}</b></div>`).join('')}</div>` : ''}
+      ${m.chips.length ? `<div class="sg-chips">${m.chips.map((c) => `<div class="sg-chip"><i aria-hidden="true"></i><b>${esc(c.label).replace(/\n/g, '<br>')}</b></div>`).join('')}</div>` : ''}
     </section>`);
     // PRICE
     if (m.price || m.priceText) {
