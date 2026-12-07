@@ -1,0 +1,93 @@
+/* 스마트스토어 공동구매 쿠폰 배너 — PC 1920×400 / 모바일 750×600 (엔진: banner/banner.js)
+   PC는 창이 좁으면 양옆이 잘릴 수 있어 글자·쿠폰을 모두 가운데 1280px(320~1600) 안에 둔다. */
+.bn{--bg:#1F5A3C; --ink:#fff; --sub:rgba(255,255,255,.84); --pt:#FFE17A; --btn:#FFE17A; --btnink:#1B3527; --num:#1F5A3C;
+  position:relative; overflow:hidden; background:var(--bg); color:var(--ink); letter-spacing:-.03em; word-break:keep-all;
+  font-family:'Pretendard Variable','Pretendard',-apple-system,'Apple SD Gothic Neo','Malgun Gothic',sans-serif;}
+.bn *{box-sizing:border-box; margin:0; padding:0;}
+.bn[data-c=navy]{--bg:#16264A; --pt:#FFD166; --btn:#FFD166; --btnink:#16264A; --num:#16264A;}
+.bn[data-c=red]{--bg:#C9302C; --sub:rgba(255,255,255,.92); --pt:#FFE9A8; --btn:#2A1413; --btnink:#fff; --num:#C9302C;}
+.bn[data-c=blue]{--bg:#1F49C6; --sub:rgba(255,255,255,.9); --pt:#FFE066; --btn:#FFE066; --btnink:#14235A; --num:#1F49C6;}
+.bn[data-c=cream]{--bg:#FBF1DC; --ink:#2B2118; --sub:#65574A; --pt:#B5391F; --btn:#D9472B; --btnink:#fff; --num:#C23B21;}
+.bn-ph{position:absolute; display:block;}
+.bn-tx{position:absolute; display:flex; flex-direction:column;}
+.bn-eb{color:var(--pt); font-weight:700; white-space:nowrap;}
+.bn-nm{font-weight:800; letter-spacing:-.045em; line-height:1.16;}
+.bn-sb{color:var(--sub); font-weight:500; white-space:nowrap;}
+.bn-dt{font-weight:700; white-space:nowrap; font-variant-numeric:tabular-nums;}
+.bn-tk{position:absolute; background:#fff; color:#1D1F24; display:flex; overflow:hidden;}
+.bn-cps{flex:1; display:flex; min-width:0;}
+.bn-cp{flex:1; min-width:0; display:flex; flex-direction:column; justify-content:center;}
+.bn-cp + .bn-cp{border-left:2px solid #E6E7EA;}
+.bn-lb{font-weight:600; color:#50545E; white-space:nowrap;}
+.bn-no{font-weight:800; color:var(--num); letter-spacing:-.05em; line-height:1.1; white-space:nowrap;}
+.bn-no small{font-weight:800; letter-spacing:-.03em;}
+.bn-cd{font-weight:500; color:#50545E; line-height:1.35;}
+.bn-go{background:var(--btn); color:var(--btnink); font-weight:800; display:flex; align-items:center; justify-content:center; white-space:nowrap;}
+.bn-go svg{flex:none;}
+
+/* PC */
+.bn-pc{width:1920px; height:400px;}
+.bn-pc .bn-ph{left:1040px; top:0; width:880px; height:400px;}
+.bn-pc .bn-tx{left:320px; top:0; width:500px; height:400px; justify-content:center; align-items:flex-start;}
+.bn-pc .bn-eb{font-size:28px;}
+.bn-pc .bn-nm{font-size:76px; margin-top:10px; text-wrap:balance;}
+.bn-pc .bn-sb{font-size:26px; margin-top:14px;}
+.bn-pc .bn-dt{font-size:28px; margin-top:10px;}
+.bn-pc .bn-tk{left:850px; top:52px; width:380px; height:296px; border-radius:16px; flex-direction:column; box-shadow:0 10px 28px rgba(0,0,0,.2);}
+.bn-pc .bn-cp{padding:0 14px; align-items:center; text-align:center;}
+.bn-pc .bn-lb{font-size:23px;}
+.bn-pc .bn-no{font-size:88px; margin-top:4px;}
+.bn-pc .bn-no small{font-size:.48em; margin-left:4px;}
+.bn-pc .bn-cd{font-size:23px; margin-top:6px;}
+.bn-pc .bn-go{height:72px; font-size:27px; gap:10px;}
+.bn-pc .bn-go svg{width:26px; height:26px;}
+.bn-pc .two{left:850px; width:430px;}
+.bn-pc .two .bn-cp{justify-content:flex-start; padding-top:36px;}
+.bn-pc .two .bn-no{font-size:62px; height:70px; line-height:70px;}
+.bn-pc .two .bn-cd{font-size:20px;}
+
+/* 모바일 */
+.bn-mo{width:750px; height:600px;}
+.bn-mo .bn-ph{left:0; top:0; width:750px; height:236px;}
+.bn-mo .bn-tx{left:40px; top:236px; width:670px; height:194px; justify-content:center; align-items:flex-start;}
+.bn-mo .bn-eb{font-size:26px;}
+.bn-mo .bn-nm{font-size:56px; margin-top:4px; white-space:nowrap;}
+.bn-mo .bn-sb{font-size:26px; margin-top:8px;}
+.bn-mo .bn-dt{font-size:26px;}
+.bn-mo .bn-ln{display:flex; gap:18px; align-items:baseline; margin-top:8px;}
+.bn-mo .bn-ln .bn-sb{margin-top:0;}
+.bn-mo .bn-tk{left:40px; top:430px; width:670px; height:138px; border-radius:16px;}
+.bn-mo .bn-cp{padding:0 24px;}
+.bn-mo .bn-lb{font-size:22px;}
+.bn-mo .bn-no{font-size:58px;}
+.bn-mo .bn-no small{font-size:.55em; margin-left:3px;}
+.bn-mo .bn-cd{font-size:21px;}
+.bn-mo .bn-rw{display:flex; align-items:center; gap:18px;}
+.bn-mo .bn-go{text-align:center; width:196px; flex:none; font-size:28px; line-height:1.2; flex-direction:column; gap:6px;}
+.bn-mo .bn-go svg{width:30px; height:30px;}
+.bn-mo .two .bn-cp{padding:0 12px; align-items:center; text-align:center;}
+.bn-mo .two .bn-lb{display:none;}
+.bn-mo .two .bn-rw{flex-direction:column; gap:2px;}
+.bn-mo .two .bn-cp{justify-content:flex-start; padding-top:14px;}
+.bn-mo .two .bn-no{font-size:48px; height:54px; line-height:54px;}
+.bn-mo .two .bn-cd{font-size:20px;}
+.bn-mo .two .bn-go{width:170px; font-size:25px;}
+
+/* 탭 화면 */
+#sec-banner [hidden]{display:none !important;}
+#sec-banner input[type=text]{width:100%; background:#fff; border:1px solid var(--line); color:var(--text); border-radius:7px; padding:8px 10px; font-size:14px; font-family:var(--body);}
+#sec-banner input[type=text]:focus{outline:none; border-color:var(--teal);}
+#sec-banner :focus-visible{outline:2px solid var(--teal); outline-offset:2px;}
+#sec-banner input[type=range]{flex:1; min-width:0; accent-color:var(--teal);}
+#sec-banner .bn-f{display:block; font-size:12.5px; color:var(--sub); margin-top:8px;}
+#sec-banner .bn-f input{margin-top:3px;}
+.bn-cs{display:flex; gap:8px; flex-wrap:wrap;}
+.bn-cs button{display:flex; align-items:center; gap:6px; padding:6px 10px; border:1px solid var(--line); border-radius:7px; background:#fff; color:var(--text); font-size:13px; cursor:pointer;}
+.bn-cs button[aria-pressed=true]{border-color:var(--teal); box-shadow:inset 0 0 0 1px var(--teal);}
+.bn-cs i{width:16px; height:16px; border-radius:4px; border:1px solid rgba(0,0,0,.12);}
+.bn-view{margin-bottom:24px;}
+.bn-view h5{font-size:13px; color:var(--sub); font-weight:600; margin-bottom:8px;}
+.bn-view img{display:block; width:100%; height:auto; border:1px solid var(--line);}
+.bn-view.m img{max-width:375px;}
+#bnRender{position:fixed; left:-12000px; top:0; pointer-events:none;}
+@media (max-width:760px){#sec-banner input[type=text]{font-size:16px;}}

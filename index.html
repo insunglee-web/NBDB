@@ -13,6 +13,7 @@
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" crossorigin="anonymous"><!-- 상세페이지 최종본 글꼴(Pretendard 고정 굵기), JPG 변환에 필요해 crossorigin -->
 <link rel="stylesheet" href="detail/short.css?v=20261124a">
 <link rel="stylesheet" href="detail/edit.css?v=20261203e">
+<link rel="stylesheet" href="banner/banner.css?v=20261207b">
 <script src="detail/short.js?v=20261203a"></script>
 <script src="detail/edit.js?v=20261203e"></script>
 <link rel="stylesheet" href="report/report.css?v=20261031b">
@@ -733,6 +734,7 @@ tr:hover td{background:#F6FAF9;}
     <div class="tab" data-tab="promo">프로모션 관리</div>
     <div class="tab" data-tab="sogu">특가 소구 이미지</div>
     <div class="tab" data-tab="detail">상세페이지</div>
+    <div class="tab" data-tab="banner">배너제작</div>
     <div class="tab" data-tab="stale">지난 안내 점검</div>
     <div class="tab" data-tab="report">마케팅 보고서</div>
     <div class="tab" data-tab="gonggu">공구 이력</div>
@@ -1409,6 +1411,68 @@ tr:hover td{background:#F6FAF9;}
         </div>
       </div>
       <div id="dtRender" aria-hidden="true"></div>
+    </div>
+
+    <!-- 배너제작: 스마트스토어 공동구매 쿠폰 배너 (엔진·화면: banner/banner.js, 템플릿: banner/banner.css) -->
+    <div class="section" id="sec-banner">
+      <div class="section-title"><span class="num">21</span>배너제작 (스마트스토어 공동구매 쿠폰 · PK → PC·모바일 PNG)</div>
+      <div class="su-app">
+        <form class="su-panel" autocomplete="off" onsubmit="return false">
+          <h4>① 숙소 PK 번호</h4>
+          <div class="su-row">
+            <input type="text" id="bnPk" class="su-pk" inputmode="numeric" placeholder="예: 100727" aria-label="숙소 PK 번호">
+            <button class="btn su-btn-main" id="bnLoad" type="button">불러오기</button>
+          </div>
+          <p class="su-msg" id="bnMsg" role="status"></p>
+          <div id="bnFields" hidden>
+            <h4>② 쿠폰</h4>
+            <div class="su-row">
+              <input type="text" id="bnOff1" placeholder="할인 예: 10% 또는 30,000원" aria-label="쿠폰 할인">
+              <input type="text" id="bnCond1" placeholder="조건 예: 최대 5만원" aria-label="쿠폰 조건">
+            </div>
+            <div class="su-row" style="margin-top:6px">
+              <input type="text" id="bnOff2" placeholder="두 번째 쿠폰 (선택)" aria-label="두 번째 쿠폰 할인">
+              <input type="text" id="bnCond2" placeholder="두 번째 조건 (선택)" aria-label="두 번째 쿠폰 조건">
+            </div>
+            <p class="su-hint">스마트스토어에 실제로 등록한 쿠폰과 똑같이 넣어 주세요.</p>
+            <h4>③ 문구</h4>
+            <label class="bn-f">인플루언서·채널 이름 (선택)<input type="text" id="bnWho" placeholder="넣으면 「OOO × 놀이의발견 공동구매」"></label>
+            <label class="bn-f">숙소명<input type="text" id="bnName"></label>
+            <label class="bn-f">한 줄 소개<input type="text" id="bnSub"></label>
+            <label class="bn-f">공구 기간<input type="text" id="bnDate"></label>
+            <label class="bn-f">버튼 문구<input type="text" id="bnGo" placeholder="쿠폰 다운로드"></label>
+            <p class="su-hint">비워 두면 흐린 글씨의 자동 문구가 들어가고, <code>없음</code>을 쓰면 빠져요. 숙소명과 조건은 앞뒤를 띄운 <code> / </code>로 줄을 바꿔요.</p>
+            <h4>④ 색</h4>
+            <div class="bn-cs" id="bnColors">
+              <button type="button" data-c="green"><i style="background:#1F5A3C"></i>그린</button>
+              <button type="button" data-c="navy"><i style="background:#16264A"></i>네이비</button>
+              <button type="button" data-c="red"><i style="background:#C9302C"></i>레드</button>
+              <button type="button" data-c="blue"><i style="background:#1F49C6"></i>블루</button>
+              <button type="button" data-c="cream"><i style="background:#FBF1DC"></i>크림</button>
+            </div>
+            <h4>⑤ 사진</h4>
+            <div class="su-thumbs" id="bnThumbs" style="max-height:260px; overflow:auto"></div>
+            <label class="su-drop"><input type="file" id="bnUpload" accept="image/*" hidden><b>＋ 내 사진 올리기</b><span>이번 작업에만 쓰이고 저장되지 않아요</span></label>
+            <label class="su-row bn-f">PC 사진 위아래<input type="range" id="bnPosPc" min="0" max="100" value="50"></label>
+            <label class="su-row bn-f">모바일 사진 위아래<input type="range" id="bnPosMo" min="0" max="100" value="50"></label>
+            <div class="su-actions">
+              <button class="btn su-btn-main" id="bnDown" type="button">PNG 2장 다운로드</button>
+              <button class="btn" id="bnDownPc" type="button">PC만</button>
+              <button class="btn" id="bnDownMo" type="button">모바일만</button>
+              <button class="btn" id="bnReset" type="button">입력 초기화</button>
+            </div>
+            <p class="su-msg" id="bnMsg2" role="status"></p>
+          </div>
+        </form>
+        <div class="su-panel">
+          <div class="su-empty" id="bnEmpty">PK 번호를 넣고 불러오면 배너 두 장이 나와요.</div>
+          <div id="bnViews" hidden>
+            <div class="bn-view"><h5>PC 1920×400</h5><img id="bnImgPc" alt="PC 배너 미리보기"></div>
+            <div class="bn-view m"><h5>모바일 750×600</h5><img id="bnImgMo" alt="모바일 배너 미리보기"></div>
+          </div>
+        </div>
+      </div>
+      <div id="bnRender" aria-hidden="true"></div>
     </div>
 
     <!-- 스마트스토어 판매 (데이터: 어드민 예약 내역의 채널명 = 네이버스마트스토어) -->
@@ -6387,6 +6451,7 @@ loadData();
 })();
 </script>
 
+<script src="banner/banner.js?v=20261207b"></script>
 <script>
 // 메뉴 묶음: 큰 메뉴(실적·판매 분석·가격·마케팅·제작·점검)를 누르면 그 안의 세부 탭만 보인다. 마지막에 본 탭을 기억.
 (() => {
@@ -6395,7 +6460,7 @@ loadData();
     anal: ['partner', 'product', 'region', 'customer', 'coupon', 'smart'],
     price: ['competitor', 'lowest', 'yearprice'],
     mkt: ['promo', 'gonggu', 'creator', 'report'],
-    make: ['sogu', 'detail', 'stale'],
+    make: ['sogu', 'detail', 'banner', 'stale'],
   };
   const ORDER = Object.values(GROUPS).flat();
   const groupOf = (t) => Object.keys(GROUPS).find((g) => GROUPS[g].includes(t)) || 'perf';
