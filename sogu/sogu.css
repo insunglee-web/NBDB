@@ -69,8 +69,8 @@
 
 /* ── INFO / REVIEW ──────────────────────────── */
 .sg-info{padding:34px 36px; border-radius:24px; background:#F6F7FA;}
-.sg-info li{list-style:none; font-size:28px; line-height:1.75; padding-left:36px; position:relative;}
-.sg-info li::before{content:'✓'; position:absolute; left:0; color:var(--ink); font-weight:700;}
+.sg-info li{list-style:none; font-size:28px; line-height:1.5;} /* 앞에 체크 표시를 자동으로 붙이지 않는다 */
+.sg-info li + li{margin-top:14px;}
 .sg-rv-score{text-align:center; font-size:30px; color:var(--sub); font-weight:700;}
 .sg-rv-score b{display:block; font-size:88px; color:var(--ink); font-weight:900;}
 .sg-rv-score .stars{color:#FFB800; font-size:44px; letter-spacing:4px;}

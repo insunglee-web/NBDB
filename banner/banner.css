@@ -73,7 +73,42 @@
 .bn-mo .two .bn-cd{font-size:20px;}
 .bn-mo .two .bn-go{width:170px; font-size:25px;}
 
+/* 사진형 — 사진을 크게 깔고 로고·영문·숙소명·공동구매 특가·알약 문구 (배경은 banner.js 가 캔버스로 합성) */
+.bp .bn-ph{left:0; top:0; width:100%; height:100%;}
+.bp{color:#fff;}
+.bp .bn-tx{text-shadow:0 2px 12px rgba(0,0,0,.35);}
+.bp .bp-lg{display:block; height:auto;}
+.bp .bp-lg.pill{background:#fff; border-radius:99px; box-sizing:content-box;}
+.bp-en{font-family:'Cormorant Garamond','Times New Roman',serif; font-style:italic; font-weight:500; color:#FBE3A6; letter-spacing:.01em; white-space:nowrap; line-height:1.15;}
+.bp-nm{font-weight:700; white-space:nowrap; line-height:1.25; letter-spacing:-.04em;}
+.bp-hd{font-weight:800; white-space:nowrap; line-height:1.16; letter-spacing:-.055em;}
+.bp-hd em{font-style:normal; color:#FFD466;}
+.bp-ft{display:flex; align-items:center; gap:18px; white-space:nowrap;}
+.bp-bd{background:linear-gradient(90deg,#FF4F4F,#FF1468); border-radius:99px; font-weight:700; text-shadow:none; letter-spacing:-.03em;}
+.bp-dt{font-weight:700;}
+.bn-pc.bp .bn-tx{left:340px; width:640px; height:400px; justify-content:center;}
+.bn-pc .bp-lg{width:226px; margin-bottom:20px;}
+.bn-pc .bp-lg.pill{width:176px; padding:8px 18px; margin-bottom:18px;}
+.bn-pc .bp-en{font-size:36px;}
+.bn-pc .bp-nm{font-size:42px;}
+.bn-pc .bp-hd{font-size:90px;}
+.bn-pc .bp-ft{margin-top:14px;}
+.bn-pc .bp-bd{font-size:21px; padding:8px 22px;}
+.bn-pc .bp-dt{font-size:24px;}
+.bn-mo.bp .bn-tx{left:44px; top:40px; width:662px; height:520px; justify-content:flex-start;}
+.bn-mo .bp-lg{width:236px; margin-bottom:22px;}
+.bn-mo .bp-lg.pill{width:180px; padding:9px 18px; margin-bottom:20px;}
+.bn-mo .bp-en{font-size:36px;}
+.bn-mo .bp-nm{font-size:44px;}
+.bn-mo .bp-hd{font-size:88px;}
+.bn-mo .bp-ft{margin-top:auto;}
+.bn-mo .bp-bd{font-size:24px; padding:9px 24px;}
+.bn-mo .bp-dt{font-size:26px;}
+.bn-mo.mid .bn-tx{align-items:center; text-align:center;}
+
 /* 탭 화면 */
+#sec-banner select{background:#fff; color:var(--text); border:1px solid var(--line); border-radius:7px; padding:7px 8px; font-size:14px; width:100%;}
+.bn-2{display:grid; grid-template-columns:1fr 1fr; gap:0 8px;}
 #sec-banner [hidden]{display:none !important;}
 #sec-banner input[type=text]{width:100%; background:#fff; border:1px solid var(--line); color:var(--text); border-radius:7px; padding:8px 10px; font-size:14px; font-family:var(--body);}
 #sec-banner input[type=text]:focus{outline:none; border-color:var(--teal);}
@@ -81,6 +116,7 @@
 #sec-banner input[type=range]{flex:1; min-width:0; accent-color:var(--teal);}
 #sec-banner .bn-f{display:block; font-size:12.5px; color:var(--sub); margin-top:8px;}
 #sec-banner .bn-f input{margin-top:3px;}
+#sec-banner .bn-f.su-row:not([hidden]){display:flex;}
 .bn-cs{display:flex; gap:8px; flex-wrap:wrap;}
 .bn-cs button{display:flex; align-items:center; gap:6px; padding:6px 10px; border:1px solid var(--line); border-radius:7px; background:#fff; color:var(--text); font-size:13px; cursor:pointer;}
 .bn-cs button[aria-pressed=true]{border-color:var(--teal); box-shadow:inset 0 0 0 1px var(--teal);}
