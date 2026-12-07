@@ -405,7 +405,7 @@ tr:hover td{background:rgba(47,211,196,0.04);}
 .pm-topscroll>div{height:1px;}
 .pm-vtab[aria-pressed="true"]{background:var(--teal); color:#fff;}
 .pm-table tr.pm-msep td{background:var(--panel-2); font-size:11.5px; font-weight:700; color:var(--sub); padding:6px 10px; cursor:default;}
-.pm-panel{padding:16px; position:sticky; top:84px;}
+.pm-panel{padding:16px; position:sticky; top:calc(var(--headH, 68px) + 16px);}
 @media (max-width:1100px){.pm-panel{position:static;}}
 .pm-panel h3{font-family:var(--disp); font-size:14px; font-weight:600;}
 .pm-hint{color:var(--sub); font-size:11.5px; margin:2px 0 14px;}
@@ -625,6 +625,32 @@ tr:hover td{background:#F6FAF9;}
   .qd button{flex:none; font-size:13.5px; padding:8px 11px;}
 }
 
+/* 필터 줄(날짜·취소 버튼)도 상단에 고정. 붙으면 .stuck → 라벨을 숨겨 얇게. 높이(--topH·--barH·--headH)는 아래 스크립트가 잰다 */
+html{scroll-padding-top:calc(var(--headH, 68px) + 8px);}
+/* 바깥 틀(#barWrap)은 펼친 높이를 그대로 지켜서, 안쪽 줄이 얇아져도 본문이 튀지 않는다 */
+#barWrap{position:sticky; top:var(--topH, 0px); z-index:45; pointer-events:none;}
+#barWrap > .filterbar{pointer-events:auto;}
+.filterbar.stuck{padding-top:8px; padding-bottom:8px; gap:8px 10px; box-shadow:0 4px 12px rgba(20,30,40,.07);}
+.filterbar.stuck .fgroup label{position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap;}
+.filterbar.stuck .fgroup{position:relative;}
+@media (min-width:761px){ /* 노트북 폭에서도 되도록 한 줄에 */
+  .filterbar.stuck{gap:6px 8px;}
+  .filterbar.stuck .ss-control{min-width:0; width:132px;}
+  .filterbar.stuck input[type=date]{width:132px; padding:7px 8px;}
+  .filterbar.stuck .qd{gap:3px;} .filterbar.stuck .qd button{padding:7px 8px; font-size:12.5px;}
+  .filterbar.stuck > .btn, .filterbar.stuck .seg-btn{padding:7px 10px;}
+}
+@media (max-width:760px){
+  /* 휴대폰: 화면을 많이 가리지 않게 취소 버튼과 날짜만 한 줄로 */
+  .filterbar.stuck{display:flex; flex-wrap:nowrap; align-items:center; overflow-x:auto; gap:8px; padding:6px 10px; scrollbar-width:none; box-shadow:none;}
+  .filterbar.stuck::-webkit-scrollbar{display:none;}
+  .filterbar.stuck > .qd-wrap, .filterbar.stuck > .ss-wrap, .filterbar.stuck > .btn{display:none;}
+  .filterbar.stuck > .fgroup{flex:0 0 138px;}
+  .filterbar.stuck .seg{order:-1; width:auto; flex:none;}
+  .filterbar.stuck .seg-btn{padding:9px 10px; white-space:nowrap;}
+  .nav-wrap{top:var(--barH, 0px);}
+}
+
 /* 상품별 TOP 20: 막대 20개에 이름 하나씩 보이게 높이 확보 */
 #sec-product .chart-box.tall{height:660px !important;}
 @media (max-width:760px){ #sec-product .chart-box.tall{height:620px !important;} }
@@ -659,7 +685,8 @@ tr:hover td{background:#F6FAF9;}
     </div>
   </div>
 
-  <div class="filterbar">
+  <div id="barMark" aria-hidden="true"></div>
+  <div id="barWrap"><div class="filterbar" id="filterbar">
     <div class="fgroup">
       <label>시작일</label>
       <input type="date" id="filterStart" onchange="onFilterChange()">
@@ -709,7 +736,7 @@ tr:hover td{background:#F6FAF9;}
       <button id="btnCancelExclude" class="seg-btn active" onclick="setCancelMode(false)">취소 미포함</button>
       <button id="btnCancelInclude" class="seg-btn" onclick="setCancelMode(true)">취소 포함</button>
     </div>
-  </div>
+  </div></div>
 
   <div class="nav-wrap" id="navWrap">
   <div class="tab-groups" id="tabGroups" role="tablist" aria-label="메뉴">
@@ -6512,6 +6539,41 @@ loadData();
 </script>
 
 <script src="banner/banner.js?v=20261207e"></script>
+<script>
+// 상단 고정: 필터 줄이 화면 위에 붙었는지 보고 얇은 모양(.stuck)으로 바꾼다.
+(() => {
+  const wrap = document.getElementById('barWrap'), bar = document.getElementById('filterbar'), mark = document.getElementById('barMark'), top = document.querySelector('.topbar'), nav = document.getElementById('navWrap');
+  const root = document.documentElement.style, phone = window.matchMedia('(max-width:760px)');
+  let queued = false;
+  function sync(){
+    queued = false;
+    if (!bar.offsetHeight) return; // 첫 로딩 화면
+    const topH = phone.matches ? 0 : top.offsetHeight;
+    const on = mark.getBoundingClientRect().top < topH - 1;
+    const was = bar.classList.contains('stuck');
+    // 휴대폰에서 필터 칸에 입력하는 중이면 칸이 사라지지 않게 그대로 둔다
+    const typing = phone.matches && bar.contains(document.activeElement) && document.activeElement.matches('input,.ss-control');
+    if (on !== was && !(on && typing)) {
+      if (on) wrap.style.height = wrap.getBoundingClientRect().height + 'px';
+      bar.classList.toggle('stuck', on);
+      if (!on) wrap.style.height = '';
+    }
+    const h = bar.offsetHeight;
+    root.setProperty('--topH', topH + 'px');
+    root.setProperty('--barH', h + 'px');
+    root.setProperty('--headH', topH + h + (phone.matches ? nav.offsetHeight : 0) + 'px');
+  }
+  const ask = () => { if (!queued) { queued = true; requestAnimationFrame(sync); } };
+  // 창 크기가 바뀌면 펼친 높이를 다시 잰다
+  const again = () => { bar.classList.remove('stuck'); wrap.style.height = ''; ask(); };
+  let w = 0;
+  new ResizeObserver(() => { const n = document.documentElement.clientWidth; if (n !== w) { w = n; again(); } else ask(); }).observe(document.getElementById('app'));
+  new ResizeObserver(ask).observe(top);
+  window.addEventListener('scroll', ask, { passive: true });
+  ask();
+})();
+</script>
+
 <script>
 // 메뉴 묶음: 큰 메뉴(실적·판매 분석·가격·마케팅·제작·점검)를 누르면 그 안의 세부 탭만 보인다. 마지막에 본 탭을 기억.
 (() => {
