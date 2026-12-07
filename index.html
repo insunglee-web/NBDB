@@ -2053,10 +2053,13 @@ function loadData(full){
     try{
       applyTable(t);
       DATA_SOURCE = src;
-      setSyncStatus('live', 'LIVE', src === 'api' ? '놀발 어드민 예약 내역에서 바로 받음' : '판매내역 시트(예비)에서 받음');
+      const old = t.stale || [];
+      if(src !== 'api') setSyncStatus('err', '예비 시트 (최신 아님)', '어드민 예약 내역을 못 받아 판매내역 시트로 열었어요. 잠시 뒤 새로고침해 주세요. ' + API_ERROR);
+      else if(old.length) setSyncStatus('cache', `일부 달은 저장본 (${old.length}개월)`, '어드민이 바빠 새로 못 읽은 달: ' + old.map(x => `${x.month} (${new Date(x.at).toLocaleString('ko-KR')} 기준)`).join(', '));
+      else setSyncStatus('live', 'LIVE', '놀발 어드민 예약 내역에서 바로 받음');
       document.getElementById('lastSync').textContent = (src === 'api' ? '어드민 동기화: ' : '시트 동기화: ') + new Date().toLocaleTimeString('ko-KR');
       // 다음에 열 때 바로 보여 줄 저장본 (화면 그린 뒤에)
-      setTimeout(() => sheetCache.put({ ...t, at: Date.now() }), 1500);
+      if(src === 'api') setTimeout(() => sheetCache.put({ ...t, at: Date.now() }), 1500); // 예비 시트는 오래된 데이터라 저장하지 않는다
     }catch(err){
       showError('(STAGE: 데이터 수신/파싱) ' + err.message + (err.stack? '\n\n['+err.stack.split('\n').slice(0,3).join(' | ')+']':''));
       return;
@@ -2083,8 +2086,10 @@ function loadData(full){
     const el = document.getElementById('loadElapsed');
     if(el && el.parentNode) el.parentNode.lastChild.textContent = `초 경과 · 어드민 예약 내역 ${done}/${all}개월)`;
   }).then(t => useTable(t, 'api')).catch(err => {
-    console.warn('[대시보드] 어드민 예약 내역을 못 받아 판매내역 시트로 대신 엽니다:', err);
+    console.warn('[대시보드] 어드민 예약 내역을 못 받음:', err);
     API_ERROR = err.message;
+    // 이미 보여 주는 데이터가 있으면 그대로 둔다 (예비 시트는 갱신이 멈춰 있어 덮어쓰면 최근 예약이 사라짐)
+    if(RAW.length){ cleanup(); showError('어드민 예약 내역: ' + err.message); return; }
     loadSheet();
   });
 
@@ -2156,7 +2161,7 @@ async function loadFromApi(onProgress){
     }
   }));
   const first = parts.find(p => p && p.labels);
-  return { labels: first.labels, ids: first.ids, rows: parts.flatMap(p => p.rows || []) };
+  return { labels: first.labels, ids: first.ids, rows: parts.flatMap(p => p.rows || []), stale: parts.filter(p => p && p.stale).map(p => ({ month: p.month, at: p.cachedAt })) };
 }
 
 // ---------- helpers ----------
