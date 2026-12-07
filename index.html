@@ -14,7 +14,7 @@
 <link rel="stylesheet" href="detail/short.css?v=20261124a">
 <link rel="stylesheet" href="detail/edit.css?v=20261203e">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@1,500&display=swap" crossorigin="anonymous"><!-- 배너제작 영문 한 줄 -->
-<link rel="stylesheet" href="banner/banner.css?v=20261207d">
+<link rel="stylesheet" href="banner/banner.css?v=20261207e">
 <script src="detail/short.js?v=20261203a"></script>
 <script src="detail/edit.js?v=20261203e"></script>
 <link rel="stylesheet" href="report/report.css?v=20261031b">
@@ -1473,10 +1473,7 @@ tr:hover td{background:#F6FAF9;}
             <h4>⑤ 사진</h4>
             <div class="su-thumbs" id="bnThumbs" style="max-height:260px; overflow:auto"></div>
             <label class="su-drop"><input type="file" id="bnUpload" accept="image/*" hidden><b>＋ 내 사진 올리기</b><span>이번 작업에만 쓰이고 저장되지 않아요</span></label>
-            <label class="su-row bn-f">PC 사진 위아래<input type="range" id="bnPosPc" min="0" max="100" value="50"></label>
-            <label class="su-row bn-f">PC 사진 좌우<input type="range" id="bnXPc" min="0" max="100" value="50"></label>
-            <label class="su-row bn-f">모바일 사진 위아래<input type="range" id="bnPosMo" min="0" max="100" value="50"></label>
-            <label class="su-row bn-f">모바일 사진 좌우<input type="range" id="bnXMo" min="0" max="100" value="50"></label>
+            <p class="su-hint">사진 위치와 크기는 배너 미리보기에서 바로 맞춰요.</p>
             <div class="su-actions">
               <button class="btn su-btn-main" id="bnDown" type="button">PNG 2장 다운로드</button>
               <button class="btn" id="bnDownPc" type="button">PC만</button>
@@ -1489,8 +1486,13 @@ tr:hover td{background:#F6FAF9;}
         <div class="su-panel">
           <div class="su-empty" id="bnEmpty">PK 번호를 넣고 불러오면 배너 두 장이 나와요.</div>
           <div id="bnViews" hidden>
-            <div class="bn-view"><h5>PC 1920×400</h5><img id="bnImgPc" alt="PC 배너 미리보기"></div>
-            <div class="bn-view m"><h5>모바일 750×600</h5><img id="bnImgMo" alt="모바일 배너 미리보기"></div>
+            <p class="su-hint" style="margin:0 0 14px"><b>사진을 끌어서</b> 옮기고, 아래 막대로 확대·축소해요. 더 안 움직이면 사진 끝이니 조금 확대해 주세요.</p>
+            <div class="bn-view"><h5>PC 1920×400</h5>
+              <canvas id="bnImgPc" width="1920" height="400" tabindex="0" role="img" aria-label="PC 배너 미리보기. 끌거나 화살표 키로 사진을 옮겨요"></canvas>
+              <div class="bn-zm"><button type="button" class="btn" data-z="-10" aria-label="PC 사진 축소">−</button><input type="range" id="bnZoomPc" min="50" max="300" value="100" aria-label="PC 사진 크기"><output>100%</output><button type="button" class="btn" data-z="10" aria-label="PC 사진 확대">＋</button><button type="button" class="btn" data-z="0">처음 위치로</button></div></div>
+            <div class="bn-view m"><h5>모바일 750×600</h5>
+              <canvas id="bnImgMo" width="750" height="600" tabindex="0" role="img" aria-label="모바일 배너 미리보기. 끌거나 화살표 키로 사진을 옮겨요"></canvas>
+              <div class="bn-zm"><button type="button" class="btn" data-z="-10" aria-label="모바일 사진 축소">−</button><input type="range" id="bnZoomMo" min="50" max="300" value="100" aria-label="모바일 사진 크기"><output>100%</output><button type="button" class="btn" data-z="10" aria-label="모바일 사진 확대">＋</button><button type="button" class="btn" data-z="0">처음 위치로</button></div></div>
           </div>
         </div>
       </div>
@@ -6473,7 +6475,7 @@ loadData();
 })();
 </script>
 
-<script src="banner/banner.js?v=20261207d"></script>
+<script src="banner/banner.js?v=20261207e"></script>
 <script>
 // 메뉴 묶음: 큰 메뉴(실적·판매 분석·가격·마케팅·제작·점검)를 누르면 그 안의 세부 탭만 보인다. 마지막에 본 탭을 기억.
 (() => {

@@ -3,11 +3,12 @@
 (function () {
   const $ = (id) => document.getElementById(id);
   const API = Sogu.API;
-  const SIZE = { pc: [1920, 400, 880, 400], mo: [750, 600, 750, 236] }; // 배너 폭·높이, 사진 폭·높이
+  const SIZE = { pc: [1920, 400], mo: [750, 600] };
   const FILE = { pc: '쿠폰다운로드_PC_1920x400.png', mo: '쿠폰다운로드_모바일_750x600.png' };
   const FIELDS = ['bnWho', 'bnName', 'bnSub', 'bnDate', 'bnOff1', 'bnCond1', 'bnOff2', 'bnCond2', 'bnGo', 'bnEn', 'bnHead', 'bnBadge'];
   // 선택·슬라이더와 기본값
-  const OPTS = { bnDesign: 'photo', bnLogo: 'dark', bnLay: 'fade', bnAlign: 'left', bnDim: '60', bnPosPc: '50', bnPosMo: '50', bnXPc: '50', bnXMo: '50' };
+  const OPTS = { bnDesign: 'photo', bnLogo: 'dark', bnLay: 'fade', bnAlign: 'left', bnDim: '60' };
+  const CV = { pc: 'bnImgPc', mo: 'bnImgMo' }, ZM = { pc: 'bnZoomPc', mo: 'bnZoomMo' };
   const isPhoto = () => $('bnDesign').value === 'photo';
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const br = (s) => esc(s).replace(/\s+\/\s+/g, '<br>');
@@ -15,7 +16,9 @@
   const msg = (id, t, err) => { $(id).className = 'su-msg' + (err ? ' err' : ''); $(id).textContent = t; };
   document.body.append($('bnRender')); // 탭이 숨겨져 있어도 크기를 잴 수 있게
 
-  let cur = null, photos = [], pick = 0, color = 'green', seq = 0, out = {};
+  let cur = null, photos = [], pick = 0, color = 'green', seq = 0;
+  let img = null, layer = { pc: null, mo: null }; // 지금 사진, 글자층(투명 배경)
+  let view = { pc: null, mo: null }; // 사진 위치 { z: 확대 %, fx·fy: 기준점에 놓인 사진 속 위치(0~1) }, null = 처음 위치
 
   const viaProxy = (u) => (/^(data|blob):/.test(u) || /^https:\/\/cdn\.nolbal\.com\//.test(u) || u.startsWith(API + '/sogu?') ? u : `${API}/img?url=${encodeURIComponent(u)}`);
   const json = (u) => fetch(u).then((r) => r.json());
@@ -70,7 +73,7 @@
   }
   const ARROW = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10.5l5 5 5-5M5 20h14"/></svg>';
 
-  function html(kind, photo) {
+  function html(kind) {
     const pc = kind === 'pc';
     const who = val('bnWho'), sub = val('bnSub'), date = val('bnDate'), go = val('bnGo') || '쿠폰 다운로드';
     const cps = [[val('bnOff1'), val('bnCond1')]];
@@ -82,7 +85,6 @@
     };
     const s = sub ? `<div class="bn-sb" data-fit>${flat(sub)}</div>` : '', d = date ? `<div class="bn-dt">${esc(date)}</div>` : '';
     return `<div class="bn bn-${kind}" data-c="${color}">
-      ${photo ? `<img class="bn-ph" src="${photo}" alt="">` : ''}
       <div class="bn-tx"><div class="bn-eb" data-fit>${who ? esc(who) + ' × ' : ''}놀이의발견 공동구매</div>
         <div class="bn-nm" data-name>${pc ? br(val('bnName')) : flat(val('bnName'))}</div>
         ${pc ? s + d : `<div class="bn-ln" data-fit>${d}${s.replace(' data-fit', '')}</div>`}</div>
@@ -92,7 +94,7 @@
   }
 
   // 사진형
-  function photoHtml(kind, bg) {
+  function photoHtml(kind) {
     const line = (id, cls, inner) => (val(id) ? `<div class="${cls}" data-fit data-l="${{ bnEn: '영문 한 줄', bnName: '숙소명', bnHead: '큰 제목' }[id]}">${inner(val(id))}</div>` : '');
     // **강조** 가 있으면 그 부분, 없으면 첫 단어를 노랗게
     const head = (s) => (/\*\*.+?\*\*/.test(s) ? flat(s).replace(/\*\*(.+?)\*\*/g, '<em>$1</em>') : flat(s).replace(/^(\S+)(?=\s)/, '<em>$1</em>'));
@@ -100,7 +102,6 @@
     const date = $('bnDateOn').checked ? val('bnDate') : '', lg = $('bnLogo').value;
     const ft = (badge ? `<span class="bp-bd">${esc(badge)}</span>` : '') + (date ? `<span class="bp-dt">${esc(date)}</span>` : '');
     return `<div class="bn bp bn-${kind}${kind === 'mo' && $('bnAlign').value === 'mid' ? ' mid' : ''}">
-      <img class="bn-ph" src="${bg}" alt="">
       <div class="bn-tx">${lg === 'none' ? '' : `<img class="bp-lg${lg === 'pill' ? ' pill' : ''}" src="banner/${lg === 'pill' ? 'logo' : 'logo-dark'}.png" alt="">`}
         ${line('bnEn', 'bp-en', flat)}${line('bnName', 'bp-nm', flat)}${line('bnHead', 'bp-hd', head)}
         ${ft ? `<div class="bp-ft" data-fit data-l="알약 문구·기간">${ft}</div>` : ''}</div>
@@ -167,45 +168,82 @@
     }
     return imgCache.get(url);
   }
-  // 사진 칸 크기에 맞춰 자르기 (x: 0 왼쪽 ~ 100 오른쪽, y: 0 위 ~ 100 아래)
-  async function cut(url, w, h, x, y) {
-    const i = await image(url), k = Math.max(w / i.naturalWidth, h / i.naturalHeight);
-    const c = document.createElement('canvas'); c.width = w; c.height = h;
-    const g = c.getContext('2d'); g.imageSmoothingQuality = 'high';
-    const dw = i.naturalWidth * k, dh = i.naturalHeight * k;
-    g.drawImage(i, (w - dw) * (x / 100), (h - dh) * (y / 100), dw, dh);
-    return { c, up: k };
+  // ── 사진 자리 ──
+  // 사진형: PC는 오른쪽·위·아래, 모바일은 좌·우·아래가 항상 사진으로 차 있고, 글자가 있는 쪽(PC 왼쪽·모바일 위)만 비어도 된다(배경색으로 스며듦).
+  // 쿠폰형: 사진 칸을 항상 꽉 채운다.
+  function place(kind, v) {
+    const [W, H] = SIZE[kind], pc = kind === 'pc', ph = isPhoto(), iw = img.naturalWidth, ih = img.naturalHeight;
+    const box = ph ? (pc && $('bnLay').value === 'fade' ? [760, 0, 1160, 400] : [0, 0, W, H]) : pc ? [1040, 0, 880, 400] : [0, 0, 750, 236];
+    const base = Math.max(box[2] / iw, box[3] / ih); // 100% = 칸을 꽉 채우는 크기
+    const least = !ph ? base : pc ? H / ih : W / iw;
+    const min = Math.ceil((least / base) * 100 - 1e-6);
+    const z = Math.min(300, Math.max(min, v ? v.z : 100)), k = Math.max(least, (base * z) / 100), dw = iw * k, dh = ih * k;
+    const ax = box[0] + box[2] / 2, ay = box[1] + box[3] / 2; // 확대·축소 기준점 = 칸 가운데
+    let x = ax - (v ? v.fx : 0.5) * dw, y = ay - (v ? v.fy : 0.5) * dh;
+    const lim = (n, a, b) => Math.min(Math.max(a, b), Math.max(Math.min(a, b), n));
+    const r = box[0] + box[2] - dw, b = box[1] + box[3] - dh;
+    x = lim(x, r, ph && pc ? Math.max(1100, r) : box[0]);
+    y = lim(y, b, ph && !pc ? Math.max(260, b) : box[1]);
+    return { x, y, dw, dh, k, z, min, box, v: { z, fx: (ax - x) / dw, fy: (ay - y) / dh } };
   }
-  // 글자 뒤에 깔 어두운 색: 사진 왼쪽(모바일은 위쪽) 평균색을 어둡게 → 사진과 자연스럽게 이어진다
-  function shade(c, kind) {
-    const s = document.createElement('canvas'); s.width = s.height = 8;
-    const g = s.getContext('2d');
-    if (kind === 'pc') g.drawImage(c, 0, 0, c.width * 0.35, c.height, 0, 0, 8, 8); else g.drawImage(c, 0, 0, c.width, c.height * 0.45, 0, 0, 8, 8);
+
+  // 글자 뒤에 깔 어두운 색: 사진의 글자 쪽(PC 왼쪽·모바일 위쪽) 평균색을 어둡게 → 사진과 자연스럽게 이어진다
+  const tiny = document.createElement('canvas'); tiny.width = tiny.height = 8;
+  function shade(kind, p) {
+    const [W, H] = SIZE[kind], pc = kind === 'pc', g = tiny.getContext('2d', { willReadFrequently: true });
+    const x0 = Math.max(0, p.x), y0 = Math.max(0, p.y), x1 = pc ? x0 + (W - x0) * 0.35 : W, y1 = pc ? H : y0 + (H - y0) * 0.45;
+    g.drawImage(img, (x0 - p.x) / p.k, (y0 - p.y) / p.k, (x1 - x0) / p.k, (y1 - y0) / p.k, 0, 0, 8, 8);
     const d = g.getImageData(0, 0, 8, 8).data, a = [0, 0, 0];
     for (let i = 0; i < d.length; i += 4) for (let j = 0; j < 3; j++) a[j] += d[i + j] / 64;
     const lum = 0.2126 * a[0] + 0.7152 * a[1] + 0.0722 * a[2], k = Math.min(1, 22 / Math.max(lum, 1));
-    return a.map((v) => Math.round(v * k)).join(',');
+    return a.map((n) => Math.round(n * k)).join(',');
   }
-  async function backdrop(kind, url) {
-    const [W, H] = SIZE[kind], pc = kind === 'pc', fade = pc && $('bnLay').value === 'fade';
-    const c = document.createElement('canvas'); c.width = W; c.height = H;
-    const g = c.getContext('2d');
-    if (!url) { g.fillStyle = '#12182B'; g.fillRect(0, 0, W, H); return { url: c.toDataURL(), up: 0 }; }
-    const x0 = fade ? 760 : 0;
-    const p = await cut(url, W - x0, H, +$(pc ? 'bnXPc' : 'bnXMo').value, +$(pc ? 'bnPosPc' : 'bnPosMo').value);
-    const rgb = shade(p.c, kind), dim = +$('bnDim').value / 100;
-    g.fillStyle = `rgb(${rgb})`; g.fillRect(0, 0, W, H);
-    g.drawImage(p.c, x0, 0);
-    // 부드럽게 사라지는 그라데이션 (경계선이 보이지 않게 S자 곡선)
-    const veil = (ax, ay, bx, by, from, hold) => {
-      const gr = g.createLinearGradient(ax, ay, bx, by);
-      for (let i = 0; i <= 20; i++) { const t = i / 20, u = Math.max(0, (t - hold) / (1 - hold)); gr.addColorStop(t, `rgba(${rgb},${(from * (1 - u * u * (3 - 2 * u))).toFixed(3)})`); }
-      g.fillStyle = gr; g.fillRect(0, 0, W, H);
-    };
-    if (fade) veil(x0, 0, x0 + 300 + 300 * dim, 0, 1, 0.02);
-    else if (pc) veil(0, 0, 1250, 0, Math.min(1, dim * 1.4), 0.3);
-    else { veil(0, 0, 0, 400, Math.min(1, dim * 1.35), 0.3); veil(0, H, 0, H - 170, dim * 0.8, 0); }
-    return { url: c.toDataURL('image/jpeg', 0.95), up: p.up };
+
+  // 배경 + 사진 + 글자층을 화면의 캔버스에 그린다. 이 캔버스가 그대로 PNG 로 저장된다.
+  function paint(kind) {
+    const L = layer[kind]; if (!L) return;
+    const [W, H] = SIZE[kind], pc = kind === 'pc', g = $(CV[kind]).getContext('2d');
+    g.imageSmoothingQuality = 'high';
+    g.fillStyle = isPhoto() ? '#12182B' : L.bg; g.fillRect(0, 0, W, H);
+    if (img) {
+      const p = place(kind, view[kind]);
+      if (view[kind]) view[kind] = p.v;
+      const s = $(ZM[kind]); s.min = p.min; s.value = p.z; s.nextElementSibling.textContent = Math.round(p.z) + '%';
+      if (isPhoto()) {
+        const rgb = shade(kind, p), dim = +$('bnDim').value / 100;
+        g.fillStyle = `rgb(${rgb})`; g.fillRect(0, 0, W, H);
+        g.drawImage(img, p.x, p.y, p.dw, p.dh);
+        // 부드럽게 사라지는 그라데이션 (경계선이 보이지 않게 S자 곡선)
+        const veil = (ax, ay, bx, by, from, hold) => {
+          const gr = g.createLinearGradient(ax, ay, bx, by);
+          for (let i = 0; i <= 20; i++) { const t = i / 20, u = Math.max(0, (t - hold) / (1 - hold)); gr.addColorStop(t, `rgba(${rgb},${(from * (1 - u * u * (3 - 2 * u))).toFixed(3)})`); }
+          g.fillStyle = gr; g.fillRect(0, 0, W, H);
+        };
+        const soft = (gap, full) => Math.min(full, gap); // 빈 폭이 좁으면 스며드는 폭도 좁게
+        if (pc) {
+          const gap = Math.max(0, p.x);
+          if (gap > 0.5) veil(gap, 0, gap + soft(gap, Math.min(300 + 300 * dim, (W - gap) * 0.6)), 0, 1, 0.02);
+          const t = Math.min(1, dim * 1.4) * Math.max(0, 1 - gap / 760);
+          if (t) veil(0, 0, 1250, 0, t, 0.3);
+        } else {
+          const gap = Math.max(0, p.y);
+          if (gap > 0.5) veil(0, gap, 0, gap + soft(gap, 120 + 120 * dim), 1, 0.02);
+          veil(0, 0, 0, 400, Math.min(1, dim * 1.35), 0.3); veil(0, H, 0, H - 170, dim * 0.8, 0);
+        }
+      } else {
+        g.save(); g.beginPath(); g.rect(...p.box); g.clip(); g.drawImage(img, p.x, p.y, p.dw, p.dh); g.restore();
+      }
+      L.up = p.k;
+    } else L.up = 0;
+    g.drawImage(L.c, 0, 0, W, H);
+  }
+  function notes() {
+    const over = [...new Set([...layer.pc.over, ...layer.mo.over])], w = [];
+    if (over.length) w.push(`${over.join('·')} 글자가 길어 넘칠 수 있어요. 줄여 주세요.`);
+    const blur = ['pc', 'mo'].filter((k) => layer[k].up > 1.3).map((k) => (k === 'pc' ? 'PC' : '모바일'));
+    if (blur.length) w.push(`${blur.join('·')} 배너는 사진을 원본보다 크게 늘려 흐리게 보일 수 있어요. 축소하거나 더 큰 사진을 써 주세요.`);
+    if (!isPhoto() && !val('bnOff1')) w.push('쿠폰 할인이 비어 있어 「할인 쿠폰」으로만 나와요.');
+    msg('bnMsg2', w.join(' '), over.length > 0);
   }
   let lib = null;
   const loadLib = () => window.htmlToImage ? Promise.resolve() : (lib = lib || new Promise((ok, bad) => {
@@ -215,14 +253,10 @@
     document.head.append(s);
   }));
 
+  // 글자층: 배경을 투명하게 해서 따로 만든다 → 사진을 끌 때는 다시 안 만들어도 된다
   async function make(kind) {
-    const [W, H, pw, ph] = SIZE[kind];
-    const src = photos[pick] && photos[pick].url, pc = kind === 'pc';
-    let p = null;
-    if (isPhoto()) p = await backdrop(kind, src);
-    else if (src) { const r = await cut(src, pw, ph, +$(pc ? 'bnXPc' : 'bnXMo').value, +$(pc ? 'bnPosPc' : 'bnPosMo').value); p = { url: r.c.toDataURL('image/jpeg', 0.95), up: r.up }; }
-    const host = document.createElement('div');
-    host.innerHTML = isPhoto() ? photoHtml(kind, p.url) : html(kind, p && p.url);
+    const [W, H] = SIZE[kind], host = document.createElement('div');
+    host.innerHTML = isPhoto() ? photoHtml(kind) : html(kind);
     $('bnRender').append(host);
     try {
       const text = host.textContent;
@@ -230,14 +264,13 @@
       if (isPhoto()) await document.fonts.load('italic 500 36px "Cormorant Garamond"', 'Winter Stay').catch(() => {});
       await Promise.all([...host.querySelectorAll('img')].map((i) => i.decode().catch(() => {})));
       await document.fonts.ready;
-      const over = fit(host, kind);
-      const c = await htmlToImage.toCanvas(host.firstElementChild, { pixelRatio: 1, width: W, height: H, skipAutoScale: true });
-      const blob = await new Promise((ok, bad) => c.toBlob((b) => (b ? ok(b) : bad(new Error('PNG 변환에 실패했어요.'))), 'image/png'));
-      return { blob, over, up: p ? p.up : 0 };
+      const over = fit(host, kind), el = host.firstElementChild, bg = getComputedStyle(el).backgroundColor;
+      el.style.background = 'transparent';
+      const c = await htmlToImage.toCanvas(el, { pixelRatio: 1, width: W, height: H, skipAutoScale: true });
+      return { c, over, bg, up: 0 };
     } finally { host.remove(); }
   }
 
-  // 미리보기 = 실제로 저장될 PNG 그 자체
   let timer = null, job = Promise.resolve();
   function later() { if (!cur) return; seq++; busy(true); clearTimeout(timer); timer = setTimeout(draw, 350); }
   function busy(b) { ['bnDown', 'bnDownPc', 'bnDownMo'].forEach((id) => { $(id).disabled = b; }); }
@@ -249,19 +282,12 @@
       if (my !== seq) return;
       try {
         await loadLib();
-        const r = { pc: await make('pc'), mo: await make('mo') };
+        const src = photos[pick] && photos[pick].url;
+        const i = src ? await image(src) : null, r = { pc: await make('pc'), mo: await make('mo') };
         if (my !== seq) return;
-        for (const k of ['pc', 'mo']) {
-          if (out[k]) URL.revokeObjectURL(out[k].url);
-          out[k] = { ...r[k], url: URL.createObjectURL(r[k].blob) };
-          $(k === 'pc' ? 'bnImgPc' : 'bnImgMo').src = out[k].url;
-        }
+        img = i; layer = r;
+        paint('pc'); paint('mo'); notes();
         $('bnEmpty').hidden = true; $('bnViews').hidden = false;
-        const over = [...new Set([...r.pc.over, ...r.mo.over])], w = [];
-        if (over.length) w.push(`${over.join('·')} 글자가 길어 넘칠 수 있어요. 줄여 주세요.`);
-        if (Math.max(r.pc.up, r.mo.up) > 1.3) w.push('사진이 작아 흐리게 보일 수 있어요. 더 큰 사진을 고르거나 올려 주세요.');
-        if (!isPhoto() && !val('bnOff1')) w.push('쿠폰 할인이 비어 있어 「할인 쿠폰」으로만 나와요.');
-        msg('bnMsg2', w.join(' '), over.length > 0);
         busy(false);
       } catch (e) { if (my === seq) msg('bnMsg2', '배너를 만들지 못했어요: ' + ((e && e.message) || '이미지 변환 오류'), true); }
     });
@@ -276,7 +302,7 @@
   const KEY = (pk) => 'nbdb-banner-' + pk;
   function remember() {
     if (!cur) return;
-    const v = { color, photo: photos[pick] && !/^blob:/.test(photos[pick].url) ? photos[pick].url : '', dateOn: $('bnDateOn').checked };
+    const v = { color, photo: photos[pick] && !/^blob:/.test(photos[pick].url) ? photos[pick].url : '', dateOn: $('bnDateOn').checked, view };
     Object.keys(OPTS).forEach((f) => { v[f] = $(f).value; });
     FIELDS.forEach((f) => { v[f] = $(f).value; });
     try { localStorage.setItem(KEY(cur.pk), JSON.stringify(v)); } catch (e) {}
@@ -289,6 +315,8 @@
     color = (v && v.color) || 'green';
     pick = photos.findIndex((p) => v && p.url === v.photo);
     if (pick < 0) pick = Math.max(0, photos.findIndex((p) => p.url === cur.bestUrl));
+    // 올린 사진에 맞춰 둔 위치는 다른 사진에 쓰지 않는다
+    view = v && v.view && v.photo && photos[pick] && photos[pick].url === v.photo ? v.view : { pc: null, mo: null };
     thumbs(); colors();
   }
 
@@ -337,21 +365,64 @@
     finally { if (my === loading) $('bnLoad').disabled = false; }
   }
 
-  function save(k) {
-    const a = document.createElement('a'); a.href = out[k].url; a.download = FILE[k];
+  async function save(k) {
+    const blob = await new Promise((ok) => $(CV[k]).toBlob(ok, 'image/png'));
+    if (!blob) return msg('bnMsg2', 'PNG 저장에 실패했어요. 다시 눌러 주세요.', true);
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = FILE[k];
     document.body.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 20000);
   }
+
+  // ── 사진 끌기·확대 ── (busy 중 = 사진·글자를 새로 만드는 중에는 받지 않는다)
+  const ready = (k) => img && layer[k] && !$('bnDown').disabled;
+  let frame = 0, rest = null;
+  function moved(k, v) {
+    view[k] = v; view[k] = place(k, v).v;
+    if (!frame) frame = requestAnimationFrame(() => { frame = 0; paint('pc'); paint('mo'); });
+    clearTimeout(rest); rest = setTimeout(() => { if (ready(k)) { remember(); notes(); } }, 250);
+  }
+  const shift = (k, dx, dy) => { const p = place(k, view[k]); moved(k, { z: p.z, fx: p.v.fx - dx / p.dw, fy: p.v.fy - dy / p.dh }); };
+  const zoom = (k, z) => { const p = place(k, view[k]); moved(k, { ...p.v, z }); };
+  ['pc', 'mo'].forEach((k) => {
+    const c = $(CV[k]); let from = null;
+    c.addEventListener('pointerdown', (e) => {
+      if (!ready(k) || e.button) return;
+      const p = place(k, view[k]);
+      from = { x: e.clientX, y: e.clientY, p, s: SIZE[k][0] / c.getBoundingClientRect().width };
+      c.setPointerCapture(e.pointerId); c.classList.add('grab');
+    });
+    c.addEventListener('pointermove', (e) => {
+      if (!from || !ready(k)) return;
+      const { p, s } = from;
+      moved(k, { z: p.z, fx: p.v.fx - ((e.clientX - from.x) * s) / p.dw, fy: p.v.fy - ((e.clientY - from.y) * s) / p.dh });
+    });
+    const end = () => { from = null; c.classList.remove('grab'); };
+    c.addEventListener('pointerup', end); c.addEventListener('pointercancel', end);
+    c.addEventListener('keydown', (e) => {
+      const d = { ArrowLeft: [-10, 0], ArrowRight: [10, 0], ArrowUp: [0, -10], ArrowDown: [0, 10] }[e.key];
+      if (d && ready(k)) { e.preventDefault(); shift(k, ...d); }
+    });
+    $(ZM[k]).addEventListener('input', (e) => { if (ready(k)) zoom(k, +e.target.value); });
+    c.closest('.bn-view').addEventListener('click', (e) => {
+      const b = e.target.closest('[data-z]'); if (!b || !ready(k)) return;
+      if (b.dataset.z === '0') { view[k] = null; paint(k); remember(); notes(); } else zoom(k, place(k, view[k]).z + +b.dataset.z);
+    });
+  });
+  const home = () => { view = { pc: null, mo: null }; };
   const changed = () => { remember(); later(); };
   $('bnLoad').addEventListener('click', load);
   $('bnPk').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); load(); } });
+  // 디자인·PC 사진 배치가 바뀌면 사진 칸이 달라지므로 위치를 처음으로
+  $('bnDesign').addEventListener('input', home);
+  $('bnLay').addEventListener('input', () => { view.pc = null; });
   [...FIELDS, ...Object.keys(OPTS), 'bnDateOn'].forEach((f) => $(f).addEventListener('input', changed));
   $('bnDesign').addEventListener('input', which);
   $('bnColors').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { color = b.dataset.c; colors(); changed(); } });
-  $('bnThumbs').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { pick = +b.dataset.i; thumbs(); changed(); } });
+  $('bnThumbs').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { pick = +b.dataset.i; home(); thumbs(); changed(); } });
   $('bnUpload').addEventListener('change', (e) => {
     const f = e.target.files[0]; e.target.value = '';
     if (!f || !cur) return;
-    photos.unshift({ url: URL.createObjectURL(f), tag: '올림' }); pick = 0; thumbs(); changed();
+    photos.unshift({ url: URL.createObjectURL(f), tag: '올림' }); pick = 0; home(); thumbs(); changed();
   });
   $('bnReset').addEventListener('click', () => { if (!cur) return; try { localStorage.removeItem(KEY(cur.pk)); } catch (e) {} apply(null); draw(); });
   $('bnDownPc').addEventListener('click', () => save('pc'));
