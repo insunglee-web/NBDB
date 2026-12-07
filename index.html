@@ -1428,7 +1428,7 @@ html{scroll-padding-top:calc(var(--headH, 68px) + 8px);}
               <button class="btn su-btn-main" id="dtBatch" type="submit">한 번에 만들기</button>
               <button class="btn" id="dtStop" type="button" hidden>멈추기</button>
             </div>
-            <p class="su-hint">하나씩 차례로 만들어 <b>PK번호.jpg</b> 로 묶어요(숙소당 10~20초). 판매 중인 객실이 없는 숙소는 빼고, 이유를 ZIP 안 「확인할점.txt」에 적어요.</p>
+            <p class="su-hint">하나씩 차례로 만들어 <b>PK번호.jpg</b> 로 묶어요(숙소당 10~20초). 큰 이미지는 <b>PK번호_1.jpg, _2.jpg …</b>로 나눠요. 판매 중인 객실이 없는 숙소는 빼고, 이유를 ZIP 안 「확인할점.txt」에 적어요.</p>
             <div class="dt-prog" hidden id="dtProg"><i></i></div>
             <p class="su-msg" id="dtBMsg" role="status"></p>
             <div class="dt-log" id="dtLog"></div>
@@ -5411,7 +5411,7 @@ loadData();
 })();
 
 // ---------------- 스마트스토어 상세페이지 — 간결형 최종본 (엔진: detail/short.js) ----------------
-// ① PK 하나: 미리보기 + JPG 한 장  ② PK 여러 개: 차례로 만들어 ZIP (PK번호.jpg, 6만px 넘으면 PK_1.jpg·PK_2.jpg)
+// ① PK 하나: 미리보기 + JPG 한 장  ② PK 여러 개: 차례로 만들어 ZIP (PK번호.jpg, 크면 PK_1.jpg·PK_2.jpg …)
 (function(){
   const $ = (id) => document.getElementById(id);
   document.body.append($('dtRender')); // 캡처용 원본(860px)은 탭이 숨겨져도 크기가 잡히도록 body 바로 아래에
@@ -5448,7 +5448,50 @@ loadData();
   $('dtCopyReset').addEventListener('click', () => { if (!cur) return; const a = SSDE.copy(cur.m); $('dtHead').value = a.head; $('dtLead').value = a.lead; redraw(); });
   try { const v = localStorage.getItem('nbdb-dt-design'); if (v) $('dtDesign').value = v; } catch (e) {}
 
-  // 860px 원본을 그려서 JPG 로 (6만px 넘으면 섹션 경계에서 나눔 — 일괄 제작과 같은 규칙)
+  // 나눠 저장 규칙: 한 장이 1MB 를 넘거나 세로 5,000px 를 넘으면, 장마다 1MB·4,000px 이하로 나눈다.
+  // (2026-12-07 스마트스토어에 860×14,619px 1.8MB 한 장을 올렸더니 폭 94px 로 줄어서 나옴. 1000×6,436px 1.1MB 는 정상)
+  const ONE = { bytes: 1000000, h: 5000 }, PART = { bytes: 1000000, h: 4000 };
+  const jpg = (c) => new Promise((ok, bad) => c.toBlob(b => (b ? ok(b) : bad(new Error('이미지가 너무 커서 만들지 못했어요.'))), 'image/jpeg', 0.9));
+  // 가로 한 줄이 통째로 같은 색인 빈 띠(24px 이상)들 → 여기서 자르면 글자·사진이 안 잘린다
+  function gaps(c){
+    const W = c.width, H = c.height, g = c.getContext('2d'), out = [];
+    let from = -1;
+    for (let y0 = 0; y0 < H; y0 += 1000) {
+      const h = Math.min(1000, H - y0), d = g.getImageData(0, y0, W, h).data;
+      for (let y = 0; y < h; y++) {
+        const o = y * W * 4; let flat = true;
+        for (let x = 1; x < W && flat; x++) { const p = o + x * 4; flat = Math.abs(d[p] - d[o]) < 7 && Math.abs(d[p + 1] - d[o + 1]) < 7 && Math.abs(d[p + 2] - d[o + 2]) < 7; }
+        // 배경색이 바뀌는 줄에서도 띠를 끊는다
+        const same = flat && from >= 0 && y > 0 ? Math.abs(d[o] - d[o - W * 4]) + Math.abs(d[o + 1] - d[o + 1 - W * 4]) + Math.abs(d[o + 2] - d[o + 2 - W * 4]) < 12 : true;
+        if (from >= 0 && (!flat || !same)) { if (y0 + y - from >= 24) out.push({ y: Math.round((from + y0 + y) / 2), w: y0 + y - from }); from = -1; }
+        if (flat && from < 0) from = y0 + y;
+      }
+    }
+    return out;
+  }
+  async function split(c){
+    const W = c.width, H = c.height, whole = H <= 60000 ? await jpg(c) : null;
+    if (whole && whole.size <= ONE.bytes && H <= ONE.h) return [{ blob: whole, h: H }];
+    const gs = gaps(c), parts = [];
+    for (let y = 0; y < H;) {
+      const left = H - y;
+      let n = Math.max(1, Math.ceil(left / (PART.h * 0.93))), got = null;
+      for (let t = 0; t < 12 && !got; t++, n++) {
+        // 남은 길이를 고르게 나눈 자리에서 가까운 빈 띠 (띠가 넓을수록 = 구역 사이일수록 우선)
+        const aim = y + left / n, score = (q) => Math.abs(q.y - aim) - Math.min(q.w, 120) * 5;
+        const cand = gs.filter(q => q.y > y + 400 && q.y <= y + PART.h && H - q.y > 300).sort((a, b) => score(a) - score(b));
+        const end = n === 1 ? H : cand.length ? cand[0].y : Math.min(H, Math.round(aim));
+        const p = document.createElement('canvas'); p.width = W; p.height = end - y;
+        p.getContext('2d').drawImage(c, 0, y, W, end - y, 0, 0, W, end - y);
+        const blob = await jpg(p);
+        if (blob.size <= PART.bytes || t === 11) got = { blob, h: end - y };
+      }
+      parts.push(got); y += got.h;
+    }
+    return parts;
+  }
+
+  // 860px 원본을 그려서 JPG 로 (크면 위 규칙대로 여러 장)
   async function toJpegs(m, copy){
     const host = $('dtRender');
     host.innerHTML = pageHtml(m, true, copy);
@@ -5457,25 +5500,8 @@ loadData();
     const { failed } = await Sogu.ready(host);
     const W = 860, H = node.offsetHeight;
     const all = await htmlToImage.toCanvas(node, { includeQueryParams: true, pixelRatio: 1, backgroundColor: '#ffffff', width: W, height: H, skipAutoScale: true }); // 1.6만px 넘어도 줄이지 않고 원래 크기로
-    const MAX = 60000, cuts = [0];
-    if (H > MAX) {
-      const top0 = node.getBoundingClientRect().top;
-      const tops = [...node.querySelectorAll('.sec, .card, .room, .chk, .fac, .strip')].map(e => Math.round(e.getBoundingClientRect().top - top0)).sort((a, b) => a - b);
-      while (H - cuts[cuts.length - 1] > MAX) {
-        const from = cuts[cuts.length - 1];
-        const cand = tops.filter(t => t > from + 1000 && t <= from + MAX);
-        cuts.push(cand.length ? cand[cand.length - 1] : from + MAX);
-      }
-    }
-    cuts.push(H);
-    const parts = [];
-    for (let k = 0; k < cuts.length - 1; k++) {
-      const y0 = cuts[k], h = cuts[k + 1] - y0;
-      let c = all;
-      if (cuts.length > 2) { c = document.createElement('canvas'); c.width = W; c.height = h; c.getContext('2d').drawImage(all, 0, y0, W, h, 0, 0, W, h); }
-      const blob = await new Promise((ok, bad) => c.toBlob(b => (b ? ok(b) : bad(new Error('이미지가 너무 커서 만들지 못했어요.'))), 'image/jpeg', 0.9));
-      parts.push({ name: cuts.length > 2 ? `${m.pk}_${k + 1}.jpg` : `${m.pk}.jpg`, blob, h });
-    }
+    const ps = await split(all), wide = String(ps.length).length;
+    const parts = ps.map((p, k) => ({ ...p, name: ps.length > 1 ? `${m.pk}_${String(k + 1).padStart(wide, '0')}.jpg` : `${m.pk}.jpg` }));
     return { parts, H, failed };
   }
   function save(blob, name){
@@ -5525,10 +5551,11 @@ loadData();
     try {
       await libs();
       const { parts, H, failed } = await toJpegs(cur.m, myCopy());
-      if (parts.length === 1) save(parts[0].blob, parts[0].name);
-      else { await zipLib(); const z = new JSZip(); parts.forEach(p => z.file(p.name, p.blob)); save(await z.generateAsync({ type: 'blob' }), `${cur.m.pk}.zip`); }
-      msg(m2, `저장했어요: ${parts.map(p => escH(p.name)).join(', ')} (860 × ${H}px${parts.length > 1 ? ', 높이가 6만px를 넘어 나눔 → ZIP' : ''})`
-        + (failed.length ? `<br>⚠ 사진 ${failed.length}장을 못 읽어서 빼고 만들었어요.` : ''));
+      for (const p of parts) { save(p.blob, p.name); if (parts.length > 1) await new Promise(ok => setTimeout(ok, 500)); }
+      const mb = (b) => (b / 1e6).toFixed(1) + 'MB';
+      msg(m2, parts.length === 1 ? `저장했어요: ${escH(parts[0].name)} (860 × ${H}px, ${mb(parts[0].blob.size)})`
+        : `용량이 커서 <b>${parts.length}장</b>으로 나눠 저장했어요. 스마트스토어에 번호 순서대로 올려 주세요.<br>${parts.map(p => `${escH(p.name)} (${p.h.toLocaleString('ko-KR')}px, ${mb(p.blob.size)})`).join('<br>')}<br>한 장만 저장됐다면 주소창 오른쪽의 「여러 파일 다운로드」를 허용하고 다시 눌러 주세요.`)
+      if (failed.length) m2.insertAdjacentHTML('beforeend', `<br>⚠ 사진 ${failed.length}장을 못 읽어서 빼고 만들었어요.`);
     } catch (e) {
       msg(m2, '저장 실패: ' + escH(e && e.message ? e.message : String(e && e.type || e)), true);
     } finally { $('dtDown').disabled = false; }
