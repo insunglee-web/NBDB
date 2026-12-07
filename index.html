@@ -3374,9 +3374,10 @@ function kpiRawGmv(y, excludeCancelled, until){
 }
 // 원데이터 월별 매출 = 체크아웃일 기준 놀발 수수료(취소 제외) ÷ 1.1 (VAT 빼기).
 // 2026-12-07 대조: 엑셀 매출 실적(2024.1~2026.11, 35개월)과 대부분의 달이 비슷하게 맞음 → 엑셀에 아직 없는 달만 이 값으로 채운다(잠정)
-function kpiRawRev(y, until){
+// 이번 달은 아직 체크아웃 전인 예약 확정 건까지 넣은 예상 매출 (2026-12-07 사용자 요청: 취소가 아니면 다 본다)
+function kpiRawRev(y, only){
   const m = Array(12).fill(0);
-  DERIVED.forEach((d) => { if(d.cancelled || !d.checkout || d.checkout.getFullYear() !== y || (until && d.checkout > until)) return; m[d.checkout.getMonth()] += (d.profit || 0) / 1.1; });
+  DERIVED.forEach((d) => { if(d.cancelled || !d.checkout || d.checkout.getFullYear() !== y || (only && !only(d))) return; m[d.checkout.getMonth()] += (d.profit || 0) / 1.1; });
   return m;
 }
 // 데이터 기준 시각 = 가장 최근 예약 생성 시각 (예약 데이터가 오래된 저장본이면 그 시점까지만 센다)
@@ -3390,7 +3391,7 @@ function kpiActual(o, y, inc, asOf){
   const n = Math.max(saved, upto);
   if(!n) return { g: null, r: null, last: 0, now: -1, auto: 0 };
   const now = y === ay && upto > saved ? upto - 1 : -1;
-  const rawG = kpiRawGmv(y, !inc), rawR = upto > saved ? kpiRawRev(y, asOf) : null;
+  const rawG = kpiRawGmv(y, !inc), rawR = upto > saved ? kpiRawRev(y) : null;
   const pick = (k, raw) => Array.from({length:12}, (_, i) => i < saved ? (o[k] ? o[k].m[i] : null) : i < n ? raw[i] : null);
   return { g: inc ? pick('gmv', rawG) : rawG.map((v, i) => (i < n ? v : null)), r: pick('rev', rawR), last: now >= 0 ? now : n, now, auto: saved };
 }
@@ -3434,16 +3435,20 @@ function computeAndRenderMonthlyKpi(){
   // 진행 중인 달: 전년은 같은 날 같은 시각까지와 비교
   const prevAt = now >= 0 ? new Date(new Date(asOf).setFullYear(y - 1)) : null;
   const nowG = now >= 0 ? gAct[now] : 0, nowR = now >= 0 ? rAct[now] : 0;
-  const nowPg = now >= 0 && gPrev ? kpiRawGmv(y - 1, !inc, prevAt)[now] : 0, nowPr = now >= 0 && rPrev ? kpiRawRev(y - 1, prevAt)[now] : 0;
+  const nowPg = now >= 0 && gPrev ? kpiRawGmv(y - 1, !inc, prevAt)[now] : 0;
+  // 매출은 이번 달 전체 예상치라서 전년도 같은 달 전체와 비교
+  const nowPr = now >= 0 && rPrev ? rPrev[now] || 0 : 0;
+  const usedR = now >= 0 ? kpiRawRev(y, (d) => d.status === '사용 완료')[now] : 0;
   const day = now >= 0 ? `${now + 1}/${asOf.getDate()}` : '';
   const done = last === 12;
   const range = last ? (last === 1 ? '1월' : `1~${last}월`) : '';
   const rangeNow = now < 0 ? range : `1/1~${day}`; // 진행 중인 달까지 넣은 누계 범위
+  const rangeR = now < 0 ? range : now === 0 ? '1월 예상' : `1~${now + 1}월 · ${now + 1}월은 예상`;
   const gLab = inc ? '취소 포함' : '취소 제외';
   document.getElementById('kpi2Status').innerHTML =
     `<span class="kpi2-chip ${!gAct ? 'plan' : done ? 'done' : 'live'}">${!gAct ? '목표만 있음 (실적 전)' : done ? (A.auto < 12 ? '1~12월 (일부 잠정)' : '확정 (1~12월)') : now >= 0 ? `진행 중 · ${day}까지 실적` : `진행 중 · ${range} 실적`}</span>` +
     `<span class="kpi2-chip cx">거래액 ${gLab}${inc ? '' : ' · 원데이터'}</span>` +
-    (now >= 0 ? `<span>${now + 1}월은 예약 데이터로 집계한 잠정치 (${day} ${String(asOf.getHours()).padStart(2, '0')}:${String(asOf.getMinutes()).padStart(2, '0')}까지)</span>` : '') +
+    (now >= 0 ? `<span>${now + 1}월은 예약 데이터로 집계 · 거래액은 지금까지 들어온 예약, 매출은 예약 확정까지 넣은 예상치 (${day} ${String(asOf.getHours()).padStart(2, '0')}:${String(asOf.getMinutes()).padStart(2, '0')}까지)</span>` : '') +
     `<span>저장본 ${KPI_SRC.savedAt} 기준 (엑셀에서 옮긴 값 · 시트를 실시간으로 읽지 않음)</span>`;
 
   // ── 1. 요약 ──
@@ -3462,14 +3467,14 @@ function computeAndRenderMonthlyKpi(){
   const yoyTxt = (r) => r == null ? '-' : `<b class="${r >= 0 ? 'kpi2-up' : 'kpi2-down'}">${kSigned(r)} ${r >= 0 ? '증가' : '감소'}</b>`;
   const cards = [];
   if(gAct){
-    const lines = (all, ytd, tYtd, tYear, n, tArr, note) => [kEok(all), ...(!hasT ? ['이 해는 목표 자료가 없어요'] : [
+    const lines = (all, ytd, tYtd, tYear, n, tArr, note, rev) => [kEok(all), ...(!hasT ? ['이 해는 목표 자료가 없어요'] : [
       ...(last ? [`${range} 목표 ${kWon(tYtd)}원 대비 ${kRate(tYtd ? ytd / tYtd : null)}${note}`] : []),
-      ...(now >= 0 ? [`이번 달 ${day}까지 ${kWon(n)}원 · 월 목표의 ${kPct(n / tArr[now])}`] : []),
+      ...(now >= 0 ? [rev ? `<b>${now + 1}월 예상 ${kWon(n)}원</b> · 월 목표의 ${kPct(n / tArr[now])}` : `이번 달 ${day}까지 ${kWon(n)}원 · 월 목표의 ${kPct(n / tArr[now])}`, ...(rev ? [`사용 완료 ${kWon(usedR)}원 + 예약 확정 등 ${kWon(n - usedR)}원 (VAT 포함 합계 ${kWon(n * 1.1)}원)`] : [])] : []),
       `연간 목표 ${kWon(tYear)}원 중 ${kPct(all / tYear)} 진행`])];
     cards.push(card(`거래액 ${done ? '연간' : '누계'} (${rangeNow}) · VAT 포함 · ${gLab}`, won(gAll), lines(gAll, gYtd, tgYtd, tgYear, nowG, hasT && o.tgtGmv.m, inc ? '' : ' <span class="kpi2-na">(목표는 취소 포함 기준)</span>')));
-    cards.push(card(`매출 ${done ? '연간' : '누계'} (${rangeNow}) · VAT 미포함`, won(rAll), lines(rAll, rYtd, trYtd, trYear, nowR, hasT && o.tgtRev.m, '')));
+    cards.push(card(`매출 ${done ? '연간' : '누계'} (${rangeR}) · VAT 미포함`, won(rAll), lines(rAll, rYtd, trYtd, trYear, nowR, hasT && o.tgtRev.m, '', true)));
     cards.push(card(`전년 동기 대비 거래액 (${y - 1}년 ${rangeNow} · ${gLab})`, gPrev ? yoyTxt(yoy(gAll, pgAll)) : '-', [gPrev ? `${kWon(pgAll)}원 → ${kWon(gAll)}원` : '비교할 전년 자료가 없어요']));
-    cards.push(card(`전년 동기 대비 매출 (${y - 1}년 ${rangeNow})`, rPrev ? yoyTxt(yoy(rAll, prAll)) : '-', [rPrev ? `${kWon(prAll)}원 → ${kWon(rAll)}원` : '비교할 전년 자료가 없어요']));
+    cards.push(card(`전년 동기 대비 매출 (${y - 1}년 ${now < 0 ? range : now ? `1~${now + 1}월` : '1월'})`, rPrev ? yoyTxt(yoy(rAll, prAll)) : '-', [rPrev ? `${kWon(prAll)}원 → ${kWon(rAll)}원` : '비교할 전년 자료가 없어요']));
   } else {
     // 목표만 있는 해 (예: 2027)
     const pRange = plast === 12 ? '연간' : `1~${plast}월`;
@@ -3484,9 +3489,9 @@ function computeAndRenderMonthlyKpi(){
   const labels = Array.from({length:12}, (_, i) => (i + 1) + '월' + (i === now ? ` (${day}까지)` : ''));
   const shown = now >= 0 ? now + 1 : last;
   kpiChart('kpi2ChartG', labels, gAct || [], hasT ? o.tgtGmv.m : null, gPrev, y, shown, gLab, now);
-  kpiChart('kpi2ChartR', labels, rAct || [], hasT ? o.tgtRev.m : null, rPrev, y, shown, '', now);
+  kpiChart('kpi2ChartR', labels.map((t, i) => (i === now ? `${i + 1}월 (예상)` : t)), rAct || [], hasT ? o.tgtRev.m : null, rPrev, y, shown, '', now);
   document.getElementById('kpi2CapG').textContent = `막대: ${y} 실적(${gLab}${inc ? '' : ', 원데이터'}) · 점선: 목표(취소 포함) · 회색 선: 전년 실적${now >= 0 ? ` · 옅은 막대: ${now + 1}월 진행 중` : ''}`;
-  document.getElementById('kpi2CapR').textContent = `막대: 실적(취소 제외 · 상단 토글과 무관) · 점선: 목표 · 회색 선: 전년 실적${now >= 0 ? ` · 옅은 막대: ${day}까지 체크아웃한 예약` : ''}`;
+  document.getElementById('kpi2CapR').textContent = `막대: 실적(취소 제외 · 상단 토글과 무관) · 점선: 목표 · 회색 선: 전년 실적${now >= 0 ? ` · 옅은 막대: ${now + 1}월 예상(예약 확정 포함)` : ''}`;
 
   // ── 3. 월별 상세표 (단위 원) ──
   const rows = Array.from({length:12}, (_, i) => {
@@ -3511,13 +3516,13 @@ function computeAndRenderMonthlyKpi(){
       ${hasT ? `<td>${kWon(x.tg)}</td>` : ''}<td><b>${cell(x.g, x.open)}</b></td>
       ${hasT ? `<td>${x.part ? prog(x.gr) : x.open ? kRate(x.gr) : ''}</td><td class="${x.part && x.gap < 0 ? '' : x.gap < 0 ? 'kpi2-down' : 'kpi2-up'}">${x.part && x.gap < 0 ? kWon(-x.gap) + ' 남음' : x.gap == null ? '' : (x.gap >= 0 ? '+' : '') + kWon(x.gap)}</td>` : ''}
       <td>${x.pgm == null ? '<span class="kpi2-na">-</span>' : kWon(x.pgm) + (x.part ? `<br><small class="kpi2-na">${y - 1}년 ${day}까지</small>` : '')}</td><td class="${x.yoy < 0 ? 'kpi2-down' : 'kpi2-up'}">${kSigned(x.yoy)}</td>
-      ${hasT ? `<td>${kWon(x.tr)}</td>` : ''}<td>${cell(x.r, x.open)}</td>${hasT ? `<td>${x.part ? prog(x.rr) : x.open ? kRate(x.rr) : ''}</td>` : ''}</tr>`;
+      ${hasT ? `<td>${kWon(x.tr)}</td>` : ''}<td>${cell(x.r, x.open)}${x.part ? '<br><small class="kpi2-na">예약 확정 포함 예상</small>' : ''}</td>${hasT ? `<td>${x.part ? `예상 ${kPct(x.rr)}` : x.open ? kRate(x.rr) : ''}</td>` : ''}</tr>`;
     return tr + (KPI_OPEN === x.i ? `<tr class="kpi2-detail"><td colspan="${cols}">${kpiDetail(y, x.i, o.gmv ? o.gmv.m[x.i] : null, x.part ? prevAt : null)}</td></tr>` : '');
   }).join('');
   let tot = '';
   if(gAct){
     if(last) tot = `<tr class="kpi2-tot"><td>${range} 누계</td>${hasT ? `<td>${kWon(tgYtd)}</td>` : ''}<td><b>${kWon(gYtd)}</b></td>${hasT ? `<td>${kRate(tgYtd ? gYtd / tgYtd : null)}</td><td class="${gYtd - tgYtd < 0 ? 'kpi2-down' : 'kpi2-up'}">${(gYtd - tgYtd >= 0 ? '+' : '') + kWon(gYtd - tgYtd)}</td>` : ''}<td>${kWon(pg)}</td><td>${kSigned(yoy(gYtd, pg))}</td>${hasT ? `<td>${kWon(trYtd)}</td>` : ''}<td>${kWon(rYtd)}</td>${hasT ? `<td>${kRate(trYtd ? rYtd / trYtd : null)}</td>` : ''}</tr>`;
-    if(now >= 0) tot += `<tr class="kpi2-tot"><td>${rangeNow} 누계</td>${hasT ? '<td></td>' : ''}<td><b>${kWon(gAll)}</b></td>${hasT ? '<td></td><td></td>' : ''}<td>${kWon(pgAll)}</td><td>${kSigned(yoy(gAll, pgAll))}</td>${hasT ? '<td></td>' : ''}<td>${kWon(rAll)}</td>${hasT ? '<td></td>' : ''}</tr>`;
+    if(now >= 0) tot += `<tr class="kpi2-tot"><td>${rangeNow} 누계</td>${hasT ? '<td></td>' : ''}<td><b>${kWon(gAll)}</b></td>${hasT ? '<td></td><td></td>' : ''}<td>${kWon(pgAll)}</td><td>${kSigned(yoy(gAll, pgAll))}</td>${hasT ? '<td></td>' : ''}<td>${kWon(rAll)}<br><small class="kpi2-na">${now + 1}월 예상 포함</small></td>${hasT ? '<td></td>' : ''}</tr>`;
     if(hasT && !done) tot += `<tr class="kpi2-tot sub"><td>연간 목표</td><td>${kWon(tgYear)}</td><td></td><td>${prog(gAll / tgYear)}</td><td>${gAll < tgYear ? kWon(tgYear - gAll) + ' 남음' : '달성'}</td><td colspan="2"></td><td>${kWon(trYear)}</td><td></td><td>${prog(rAll / trYear)}</td></tr>`;
   } else if(hasT){
     tot = `<tr class="kpi2-tot"><td>연간 목표</td><td>${kWon(tgYear)}</td><td></td><td></td><td></td><td>${kWon(pg)}</td><td>${kSigned(pg ? tgYear / pg - 1 : null)}</td><td>${kWon(trYear)}</td><td></td><td></td></tr>`;
@@ -3538,7 +3543,7 @@ function computeAndRenderMonthlyKpi(){
   document.getElementById('kpi2Basis').innerHTML = `<ul>
     <li><b>거래액</b> — VAT 포함 판매가 합계, 예약 생성일 기준. <b>취소 포함</b>은 저장본 값(엑셀 실적 = 원데이터 예약 생성일·취소 포함 합계와 월별 ±1.5% 안에서 일치), <b>취소 미포함</b>은 원데이터에서 취소 건을 뺀 값이에요. 목표 거래액은 취소 포함 기준이라, 취소 미포함 달성률은 참고용으로 봐 주세요.</li>
     <li><b>매출</b> — VAT 미포함. 취소된 예약은 매출이 생기지 않으므로 원래 취소 제외 값이고, 상단 취소 토글과 상관없어요. 시트에 집계 기준일은 적혀 있지 않지만, 예약 데이터의 <b>체크아웃일 기준 놀발 수수료(취소 제외) ÷ 1.1</b>이 엑셀 매출과 대부분의 달에서 비슷하게 맞아요.</li>
-    <li><b>진행 중인 달</b> — 엑셀 실적이 아직 없는 달은 예약 데이터로 채운 <b>잠정치</b>예요. 거래액은 지금까지 들어온 예약, 매출은 지금까지 체크아웃한 예약만 세고, 전년은 같은 날짜까지와 비교해요. 달이 안 끝났으니 달성·미달로 판정하지 않아요. 매출은 엑셀 확정값과 달라질 수 있어요(2026년 6월은 엑셀보다 약 26% 적게, 3월은 약 11% 많게 계산돼요).</li>
+    <li><b>진행 중인 달</b> — 엑셀 실적이 아직 없는 달은 예약 데이터로 채운 <b>잠정치</b>예요. 거래액은 이번 달에 지금까지 들어온 예약이고 전년은 같은 날짜까지와 비교해요. 매출은 체크아웃이 이번 달인 예약 중 <b>취소가 아닌 건 전부</b>(사용 완료 + 예약 확정 + 요청 중)를 넣은 <b>예상 매출</b>이고 전년은 같은 달 전체와 비교해요. 앞으로 들어올 예약이나 취소에 따라 바뀌어요. 달이 안 끝났으니 달성·미달로 판정하지 않아요. 매출은 엑셀 확정값과 달라질 수 있어요(2026년 6월은 엑셀보다 약 26% 적게, 3월은 약 11% 많게 계산돼요).</li>
     <li><b>전년 동기</b> — 같은 월 범위끼리 비교. 아직 시작하지 않은 달은 0으로 치지 않고 계산에서 빼요.</li>
     <li><b>필터</b> — 조회기간·공급사·지역 필터는 요약·추이·상세표에 적용되지 않아요(숙박 전체). 월 상세 분석만 공급사·지역 필터를 따라요(${flt.length ? '지금: ' + flt.join(', ') : '지금: 전체'}). 상단 취소 토글은 거래액 실적에 반영돼요.</li>
     <li><b>출처 (저장본 ${KPI_SRC.savedAt})</b> — 목표 거래액 ${src('tgtGmv')}, 목표 매출 ${src('tgtRev')}, 거래액 실적 ${src('gmv')}, 매출 실적 ${src('rev')}. 파일: ${escapeHtml(KPI_SRC.files.a)}${y === 2027 ? ', ' + escapeHtml(KPI_SRC.files.b) : ''}. 값이 바뀌면 저장본(kpi/stay-kpi.json)을 새로 만들어야 해요.</li>
