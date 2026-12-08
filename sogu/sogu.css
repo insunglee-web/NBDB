@@ -14,7 +14,7 @@
 /* ── HERO ───────────────────────────────────
    위 350px(접힌 화면)에 배지(마감 포함) · 숙소명 · 상품명 · 서브카피 */
 .sg-hero{position:relative; height:1060px; overflow:hidden; background:#222;}
-.sg-hero > img{position:absolute; inset:0; width:100%; height:100%; object-fit:cover;}
+.sg-hero > img,.sg-hero > canvas{position:absolute; inset:0; width:100%; height:100%; object-fit:cover;}
 .sg-hero::before{content:''; position:absolute; inset:0; z-index:1;
   background:linear-gradient(180deg, rgba(8,10,18,.62) 0%, rgba(8,10,18,.42) 26%, rgba(8,10,18,.08) 46%, rgba(8,10,18,0) 60%, rgba(8,10,18,.18) 82%, rgba(8,10,18,.38) 100%);}
 .sg-hero-in{position:relative; z-index:2; padding:56px 56px 0; color:#fff; text-shadow:0 2px 14px rgba(0,0,0,.28);}
@@ -52,7 +52,7 @@
 .sg-pt-no{flex:none; min-width:44px; font-size:84px; font-weight:900; font-style:italic; color:var(--acc); line-height:.9; letter-spacing:-0.04em;}
 .sg-pt-t{padding-top:6px; font-size:40px; font-weight:700; line-height:1.35;}
 .sg-pt-d{margin-top:8px; font-size:26px; color:var(--sub); line-height:1.55; white-space:pre-line;}
-.sg-pt img{display:block; width:100%; height:540px; object-fit:cover; border-radius:24px;}
+.sg-pt img,.sg-pt canvas{display:block; width:100%; height:540px; object-fit:cover; border-radius:24px;}
 .sg-pt.star{padding:36px 36px 40px; border-radius:32px; background:var(--soft); border:4px solid var(--acc); position:relative;}
 .sg-pt.star .sg-pick{position:absolute; top:-22px; left:36px; padding:6px 18px; border-radius:20px; background:var(--acc); color:#fff; font-size:24px; font-weight:800;}
 

@@ -8,8 +8,8 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/chartjs-plugin-datalabels/2.2.0/chartjs-plugin-datalabels.min.js"></script>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable.min.css" crossorigin="anonymous"><!-- crossorigin 필수: 없으면 소구 이미지 JPG 다운로드(html-to-image)가 이 폰트를 못 읽어 맑은 고딕으로 나옴 -->
-<link rel="stylesheet" href="sogu/sogu.css?v=20261207a">
-<script src="sogu/sogu.js?v=20261204b"></script><!-- 엔진 수정 시 v 값을 바꿔야 브라우저 캐시를 안 탐 -->
+<link rel="stylesheet" href="sogu/sogu.css?v=20261208a">
+<script src="sogu/sogu.js?v=20261208a"></script><!-- 엔진 수정 시 v 값을 바꿔야 브라우저 캐시를 안 탐 -->
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" crossorigin="anonymous"><!-- 상세페이지 최종본 글꼴(Pretendard 고정 굵기), JPG 변환에 필요해 crossorigin -->
 <link rel="stylesheet" href="detail/short.css?v=20261124a">
 <link rel="stylesheet" href="detail/edit.css?v=20261203e">
@@ -1263,6 +1263,14 @@ html{scroll-padding-top:calc(var(--headH, 68px) + 8px);}
         .su-rooms{padding:0 14px 14px; font-size:11.5px; color:#999;}
         .su-full{width:500px; max-height:1400px; overflow:auto; border-radius:10px; border:1px solid var(--line); background:#fff;}
         .su-full .su-scale{transform:scale(.5); transform-origin:0 0;}
+        .su-page{position:relative; width:500px; overflow:hidden;}
+        .su-hit{position:absolute; cursor:grab; touch-action:pan-y; user-select:none;}
+        .su-hit:hover,.su-hit:focus-visible{box-shadow:inset 0 0 0 2px var(--teal);}
+        .su-hit.grab{cursor:grabbing;}
+        .su-zm{position:absolute; left:50%; bottom:10px; transform:translateX(-50%); display:flex; align-items:center; gap:6px; padding:5px 8px; border-radius:8px; background:rgba(255,255,255,.95); box-shadow:0 1px 6px rgba(0,0,0,.25); cursor:default; color:#14161F; font-size:12px; white-space:nowrap;}
+        .su-zm button{min-width:26px; height:26px; padding:0 7px; border:1px solid #D5D9E0; border-radius:6px; background:#fff; color:#14161F; font-size:12px; cursor:pointer;}
+        .su-zm input{width:96px; accent-color:var(--teal);}
+        .su-zm output{min-width:36px; text-align:right; font-variant-numeric:tabular-nums;}
         .su-empty{padding:60px 20px; text-align:center; color:var(--sub); font-size:13px;}
         #suRender{position:fixed; left:-12000px; top:0; width:1000px; pointer-events:none;}
       </style>
@@ -5029,6 +5037,7 @@ loadData();
   const hidden = new Set();
   const extras = [];      // 직접 추가한 소구 카드 [{title, desc, imageIndex(ref)}]
   const uploads = [];     // 저장된 내 사진 [{id, url}]
+  let crops = {};         // 사진 위치·크기 (칸 종류|사진 주소 → {z, fx, fy}) — 사진을 따라다녀서 카드 순서를 바꿔도 유지
   const FIELDS = ['suName','suPrice','suStars','suHook1','suHook2','suDue','suBadge','suChip1','suChip2','suChip3','suList','suPriceText','suStay','suPkgs','suCta','suInfos'];
 
   function msg(el, text, err){ el.textContent = ''; el.className = 'su-msg' + (err ? ' err' : ''); el.innerHTML = text; }
@@ -5059,6 +5068,7 @@ loadData();
       pointImages: pim,
       heroIndex: toEngine(heroRef) || 0,
       uploads: uploads.map(u => u.url),
+      crops: { ...crops },
     };
     if (v('suHook1')) o.hook1 = v('suHook1');
     if (v('suHook2')) o.hook2 = v('suHook2');
@@ -5083,7 +5093,7 @@ loadData();
     const fields = {};
     FIELDS.forEach(id => { fields[id] = $(id).value; });
     return { v: 1, fields, infosEdited: !!$('suInfos').dataset.edited, hidden: [...hidden], pointImages: { ...pointImages },
-      extras: extras.map(x => ({ ...x })), heroRef, over: over() }; // over = make.mjs 가 그대로 쓰는 설정
+      extras: extras.map(x => ({ ...x })), heroRef, crops: { ...crops }, over: over() }; // over = make.mjs 가 그대로 쓰는 설정
   }
   function writeKey(){ try { return localStorage.getItem('pm-key') || ''; } catch (e) { return ''; } }
   async function post(body){
@@ -5117,6 +5127,7 @@ loadData();
     Object.assign(pointImages, (st && st.pointImages) || {});
     extras.length = 0; ((st && st.extras) || []).forEach(x => extras.push({ title: x.title || '', desc: x.desc || '', imageIndex: x.imageIndex || '' }));
     heroRef = st && st.heroRef != null ? String(st.heroRef) : '0';
+    crops = { ...((st && st.crops) || {}) };
     restoring = false;
   }
 
@@ -5130,17 +5141,22 @@ loadData();
     return h;
   }
 
-  // 내 사진 올리기: 폭 1000px JPEG 로 줄여 서버에 저장 (같은 PK를 다시 불러오면 그대로 나옴)
+  // 내 사진 올리기: 긴 쪽 1800px JPEG 로 줄여(확대해도 덜 흐리게, 용량이 크면 더 줄임) 서버에 저장 (같은 PK를 다시 불러오면 그대로 나옴)
   function shrink(file){
     return new Promise((ok, bad) => {
       const url = URL.createObjectURL(file);
       const im = new Image();
       im.onload = () => {
-        const w = Math.min(1000, im.naturalWidth), h = Math.round(im.naturalHeight * w / im.naturalWidth);
-        const c = document.createElement('canvas'); c.width = w; c.height = h;
-        c.getContext('2d').drawImage(im, 0, 0, w, h);
+        let out = '';
+        for (const max of [1800, 1500, 1200, 1000, 800]) {
+          const k = Math.min(1, max / Math.max(im.naturalWidth, im.naturalHeight));
+          const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(im.naturalWidth * k)); c.height = Math.max(1, Math.round(im.naturalHeight * k));
+          const g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(im, 0, 0, c.width, c.height);
+          out = c.toDataURL('image/jpeg', 0.86);
+          if (out.length < 1.4e6) break; // 서버 한도 1.5MB
+        }
         URL.revokeObjectURL(url);
-        ok(c.toDataURL('image/jpeg', 0.86));
+        ok(out);
       };
       im.onerror = () => { URL.revokeObjectURL(url); bad(new Error(file.name + ' 을(를) 열 수 없어요')); };
       im.src = url;
@@ -5170,7 +5186,8 @@ loadData();
     const m = $('suUpMsg');
     try { await post({ action: 'deletePhoto', pk: data.pk, id }); }
     catch (e) { msg(m, '삭제 실패: ' + escH(e.message || e), true); return; }
-    uploads.splice(k, 1);
+    const gone = uploads.splice(k, 1)[0].url;
+    delete crops['hero|' + gone]; delete crops['pt|' + gone];
     const ref = 'id:' + id;
     // 이 사진을 쓰던 곳은 자동으로
     if (heroRef === ref) heroRef = '0';
@@ -5253,6 +5270,55 @@ loadData();
     });
   }
 
+  // ---- 미리보기에서 사진 끌기·확대/축소 ----
+  const srcs = new Map(); // 사진 주소 → 원본 Image
+  function source(raw){
+    if (!srcs.has(raw)) srcs.set(raw, new Promise((ok) => { const i = new Image(); i.crossOrigin = 'anonymous'; i.onload = () => ok(i); i.onerror = () => { srcs.delete(raw); ok(null); }; i.src = Sogu.viaProxy(raw); }));
+    return srcs.get(raw);
+  }
+  // 복사본의 사진을 캔버스로 바꿔 끌 때 바로바로 다시 그린다. list: 이 화면의 사진 칸들 [{key, img, c}]
+  function live(copy, sizes, list){
+    [...copy.querySelectorAll('img[data-slot]')].forEach((im, k) => {
+      const s = sizes[k]; if (!s || !s.img) return;
+      const c = document.createElement('canvas'); c.width = s.w; c.height = s.h;
+      im.replaceWith(c);
+      Sogu.paint(c, s.img, crops[s.key]);
+      list.push({ ...s, c });
+    });
+  }
+  function handles(page, list){
+    const syncs = {}; // 같은 사진을 두 카드에 쓰면 같이 움직인다
+    const set = (s, v) => {
+      if (v) crops[s.key] = Sogu.place(s.img.naturalWidth, s.img.naturalHeight, s.w, s.h, v).v; else delete crops[s.key];
+      list.filter(x => x.key === s.key).forEach(x => Sogu.paint(x.c, x.img, crops[x.key]));
+      (syncs[s.key] || []).forEach(f => f());
+      scheduleSave();
+    };
+    list.filter(s => s.main).forEach((s) => {
+      const at = () => Sogu.place(s.img.naturalWidth, s.img.naturalHeight, s.w, s.h, crops[s.key]);
+      const hit = document.createElement('div');
+      hit.className = 'su-hit'; hit.tabIndex = 0; hit.setAttribute('role', 'group'); hit.setAttribute('aria-label', `${s.label} 사진 — 끌거나 화살표 키로 옮기기`);
+      hit.style.cssText = `left:${s.x / 2}px; top:${s.y / 2}px; width:${s.w / 2}px; height:${s.h / 2}px;`;
+      hit.innerHTML = `<div class="su-zm"${s.up ? ` style="bottom:${s.up / 2 + 10}px"` : ''}><button type="button" data-z="-10" aria-label="${s.label} 사진 축소">−</button><input type="range" max="300" aria-label="${s.label} 사진 크기"><output></output><button type="button" data-z="10" aria-label="${s.label} 사진 확대">＋</button><button type="button" data-z="0">처음대로</button></div>`;
+      const bar = hit.firstElementChild, range = bar.querySelector('input');
+      const sync = () => { const p = at(); range.min = p.min; range.value = p.z; bar.querySelector('output').textContent = Math.round(p.z) + '%'; };
+      (syncs[s.key] = syncs[s.key] || []).push(sync); sync();
+      range.addEventListener('input', () => set(s, { ...at().v, z: +range.value }));
+      bar.addEventListener('click', (e) => { const b = e.target.closest('[data-z]'); if (!b) return; const p = at(); set(s, b.dataset.z === '0' ? null : { ...p.v, z: p.z + +b.dataset.z }); });
+      const shift = (p, dx, dy) => set(s, { z: p.z, fx: p.v.fx - dx / p.dw, fy: p.v.fy - dy / p.dh });
+      let from = null;
+      hit.addEventListener('pointerdown', (e) => { if (e.button || e.target.closest('.su-zm')) return; from = { x: e.clientX, y: e.clientY, p: at(), k: s.w / hit.getBoundingClientRect().width }; hit.setPointerCapture(e.pointerId); hit.classList.add('grab'); });
+      hit.addEventListener('pointermove', (e) => { if (from) shift(from.p, (e.clientX - from.x) * from.k, (e.clientY - from.y) * from.k); });
+      const end = () => { from = null; hit.classList.remove('grab'); };
+      hit.addEventListener('pointerup', end); hit.addEventListener('pointercancel', end);
+      hit.addEventListener('keydown', (e) => {
+        const d = e.target === hit && { ArrowLeft: [-10, 0], ArrowRight: [10, 0], ArrowUp: [0, -10], ArrowDown: [0, 10] }[e.key];
+        if (d) { e.preventDefault(); shift(at(), ...d); }
+      });
+      page.append(hit);
+    });
+  }
+
   let drawSeq = 0;
   async function draw(){
     if (!data) return;
@@ -5265,19 +5331,33 @@ loadData();
     if (seq !== drawSeq) return;
     const cv = r.firstElementChild;
     const H = cv.offsetHeight;
-    const stage = $('suStage'); stage.innerHTML = '';
+    const box0 = cv.getBoundingClientRect(), chips = cv.querySelector('.sg-chips');
+    const sizes = await Promise.all([...cv.querySelectorAll('img[data-slot]')].map(async (im) => {
+      const b = im.getBoundingClientRect(), key = im.dataset.slot, hero = key.startsWith('hero|');
+      const no = im.parentElement.querySelector('.sg-pt-no');
+      return { key, w: im.offsetWidth, h: im.offsetHeight, x: b.left - box0.left, y: b.top - box0.top, up: hero && chips ? chips.offsetHeight + 44 : 0,
+        label: hero ? '첫 화면' : `카드 ${no ? no.textContent : ''}`, img: await source(key.slice(key.indexOf('|') + 1)) };
+    }));
+    if (seq !== drawSeq) return;
+    const stage = $('suStage'), oldFull = stage.querySelector('.su-full'), keep = oldFull ? oldFull.scrollTop : 0;
+    stage.innerHTML = '';
+    const list = [];
     // 1) 놀발 모바일 화면(폭 375) — 240px까지만 보이고 아래 64px 흐림
     const c1 = document.createElement('div'); c1.className = 'su-col';
     c1.innerHTML = `<h5>놀발 앱에서 보이는 첫 화면 (폭 375 · 접힌 상태)</h5>
       <div class="su-phone"><div class="bar">${escH(model.name)}</div><div class="su-fold"><div class="su-scale" style="transform:scale(.375)"></div></div>
       <div class="su-more">상세정보 더보기</div><div class="su-rooms">▼ 이 아래에 객실 목록</div></div>
       <p class="su-hint" style="width:375px">PC(폭 500)에서는 더 적게 보여요: 위쪽 약 35%. 훅·숙소명·마감 배지가 이 안에 들어가게 짜여 있어요.</p>`;
-    c1.querySelector('.su-scale').append(cv.cloneNode(true));
+    const copy1 = cv.cloneNode(true); live(copy1, sizes, list);
+    c1.querySelector('.su-scale').append(copy1);
     // 2) 전체 이미지 (50%)
     const c2 = document.createElement('div'); c2.className = 'su-col';
-    c2.innerHTML = `<h5>전체 이미지 · 1000×${H}px (50% 크기로 보기)</h5><div class="su-full"><div style="height:${Math.ceil(H/2)}px; width:500px; overflow:hidden"><div class="su-scale"></div></div></div>`;
-    c2.querySelector('.su-scale').append(cv.cloneNode(true));
+    c2.innerHTML = `<h5>전체 이미지 · 1000×${H}px (50% 크기로 보기)</h5><p class="su-hint" style="width:500px; max-width:100%; margin:0 0 8px"><b>사진을 끌어서</b> 옮기고, 사진 위 막대로 확대·축소해요. 막대는 JPG에 안 나와요.</p><div class="su-full"><div class="su-page" style="height:${Math.ceil(H/2)}px"><div class="su-scale"></div></div></div>`;
+    const copy2 = cv.cloneNode(true); live(copy2, sizes.map(s => ({ ...s, main: true })), list);
+    c2.querySelector('.su-scale').append(copy2);
+    handles(c2.querySelector('.su-page'), list);
     stage.append(c1, c2);
+    c2.querySelector('.su-full').scrollTop = keep; // 고칠 때마다 맨 위로 튀지 않게
   }
 
   let t = null;
@@ -5308,6 +5388,7 @@ loadData();
     try {
       const d = await Sogu.load(pk);
       data = null; // 복원하는 동안 저장 안 함
+      srcs.clear(); $('suStage').innerHTML = '';
       uploads.length = 0;
       (d.saved.photos || []).forEach(p => uploads.push({ id: p.id, url: p.url }));
       restore(d.saved.setup);

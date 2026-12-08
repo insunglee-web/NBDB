@@ -321,18 +321,24 @@
       infos: (over.infos || infos).map((l) => l.replace(/\*+/g, '').trim()).filter((l) => l && !/^예약\s*전\s*(꼭\s*)?확인/.test(l)),
       reviews: { rating: d.reviews && d.reviews.rating, count: d.reviews && d.reviews.count, quotes },
       cta: over.cta || '특별한 가격으로 만나보세요',
+      crops: over.crops || {}, // 사진 위치·크기 { 'hero|주소' 또는 'pt|주소': { z: 확대 %, fx, fy } } — 없으면 가운데를 꽉 차게
       promotion: promo,
     };
   }
 
   function render(el, m) {
     const pct = m.listPrice ? Math.round((1 - m.price / m.listPrice) * 100) : null;
-    const imgAt = (i) => viaProxy(m.images.length ? m.images[i % m.images.length] : m.hero);
+    const imgAt = (i) => (m.images.length ? m.images[i % m.images.length] : m.hero);
+    // 사진 칸: 실제 자르기는 ready() 에서 data-slot 으로 찾아서 한다
+    const photo = (kind, raw) => {
+      const key = `${kind}|${raw}`, c = (m.crops || {})[key];
+      return `<img src="${esc(viaProxy(raw))}" crossorigin="anonymous" alt="" data-slot="${esc(key)}"${c ? ` data-crop="${esc(JSON.stringify(c))}"` : ''}>`;
+    };
     const stars = (r) => '★★★★★'.slice(0, Math.round(r || 0)) + '☆☆☆☆☆'.slice(0, 5 - Math.round(r || 0));
     const h = [];
     h.push(`<div class="sg-cv">`);
     // HERO — 위 350px(접힌 화면)에 배지·마감·훅 2줄·숙소명
-    h.push(`<section class="sg-hero">${m.hero ? `<img src="${esc(viaProxy(m.hero))}" crossorigin="anonymous" alt="">` : ''}
+    h.push(`<section class="sg-hero">${m.hero ? photo('hero', m.hero) : ''}
       <div class="sg-hero-in">
         <span class="sg-badge">${esc(m.due ? m.due + ' ' + m.badge : m.badge)}</span>
         <p class="sg-hname sg-fit">${esc(m.name)}</p>
@@ -354,11 +360,11 @@
     if (m.points.length) {
       h.push(`<section class="sg-sec"><div class="sg-sec-h"><small>WHY HERE</small><h3>${esc(m.name)},<br>여기라서 좋은 이유</h3></div>`);
       m.points.forEach((p, i) => {
-        const img = p.image && p.image !== 'none' ? viaProxy(p.image) : p.image || imgAt(i);
+        const img = p.image || imgAt(i);
         h.push(`<div class="sg-pt${p.star ? ' star' : ''}">${p.star ? '<span class="sg-pick">놀발 PICK</span>' : ''}
           <div class="sg-pt-head"><span class="sg-pt-no">${i + 1}</span>
           <div><p class="sg-pt-t">${mark(p.title)}</p>${p.desc ? `<p class="sg-pt-d">${mark(p.desc)}</p>` : ''}</div></div>
-          ${img && p.image !== 'none' ? `<img src="${esc(img)}" crossorigin="anonymous" alt="">` : ''}</div>`);
+          ${img && img !== 'none' ? photo('pt', img) : ''}</div>`);
       });
       h.push(`</section>`);
     }
@@ -405,6 +411,33 @@
     });
   }
 
+  // ── 사진 칸에 맞추기 ──
+  // 100% = 칸을 꽉 채우는 크기. 줄이면 사진 전체가 들어올 때까지 작아지고, 남는 자리는 같은 사진을 흐리게 깔아 채운다.
+  function place(iw, ih, W, H, v) {
+    const base = Math.max(W / iw, H / ih), min = Math.ceil((Math.min(W / iw, H / ih) / base) * 100 - 1e-6);
+    const z = Math.min(300, Math.max(min, v ? +v.z || 100 : 100));
+    const k = z <= min ? Math.min(W / iw, H / ih) : (base * z) / 100, dw = iw * k, dh = ih * k;
+    const lim = (n, room) => Math.min(Math.max(0, room), Math.max(Math.min(0, room), n));
+    const x = lim(W / 2 - (v ? v.fx : 0.5) * dw, W - dw), y = lim(H / 2 - (v ? v.fy : 0.5) * dh, H - dh);
+    return { x, y, dw, dh, k, z, min, v: { z, fx: (W / 2 - x) / dw, fy: (H / 2 - y) / dh } };
+  }
+  function paint(c, img, v) {
+    const W = c.width, H = c.height, iw = img.naturalWidth, ih = img.naturalHeight, g = c.getContext('2d');
+    const p = place(iw, ih, W, H, v);
+    g.imageSmoothingQuality = 'high';
+    if (p.dw < W - 0.5 || p.dh < H - 0.5) {
+      // 흐린 배경: 아주 작게 줄였다가 크게 늘린다
+      const f = place(iw, ih, W, H, null), t = document.createElement('canvas');
+      t.width = 24; t.height = Math.max(1, Math.round((24 * H) / W));
+      const r = t.width / W;
+      t.getContext('2d').drawImage(img, f.x * r, f.y * r, f.dw * r, f.dh * r);
+      g.drawImage(t, 0, 0, W, H);
+      g.fillStyle = 'rgba(20,22,31,.18)'; g.fillRect(0, 0, W, H);
+    }
+    g.drawImage(img, p.x, p.y, p.dw, p.dh);
+    return p;
+  }
+
   // 이미지가 다 로드될 때까지 (폰트 포함).
   //  - 그래도 못 읽은 이미지는 지운다(저장이 통째로 실패하지 않게) → 반환값 failed 에 주소
   //  - 큰 원본은 폭 1000px JPEG 로 줄여 넣는다(저장 파일·변환 메모리 절약)
@@ -419,6 +452,17 @@
         failed.push(i.src);
         i.remove();
         continue;
+      }
+      if (i.dataset.slot && i.offsetWidth) {
+        // 사진 칸은 원본에서 바로 칸 크기로 잘라 넣는다 (위치·크기를 안 정했으면 가운데를 꽉 차게)
+        try {
+          const c = document.createElement('canvas');
+          c.width = i.offsetWidth; c.height = i.offsetHeight;
+          paint(c, i, i.dataset.crop ? JSON.parse(i.dataset.crop) : null);
+          const url = c.toDataURL('image/jpeg', 0.92);
+          await new Promise((r) => { i.addEventListener('load', r, { once: true }); i.addEventListener('error', r, { once: true }); i.src = url; });
+          continue;
+        } catch (_) { /* 안 되면 아래 방식으로 */ }
       }
       if (/^data:/.test(i.src) || i.naturalWidth <= 1000) continue;
       try {
@@ -473,5 +517,5 @@
     });
   }
 
-  root.Sogu = { API, load, build, render, ready, fit, parseStars, parsePackages, packagesOf, autoPoints, md, mdKo, won };
+  root.Sogu = { API, viaProxy, place, paint, load, build, render, ready, fit, parseStars, parsePackages, packagesOf, autoPoints, md, mdKo, won };
 })(typeof window !== 'undefined' ? window : globalThis);
