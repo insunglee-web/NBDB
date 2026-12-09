@@ -17,60 +17,36 @@
   const pct = (a, b) => (b ? Math.round((a / b) * 100) : 0);
   const thisYear = () => new Date().getFullYear();
 
-  // ---------- 저장 (팀 공유: price_scraper lib/direct.js, 비밀번호로 잠김) ----------
+  // ---------- 저장 (팀 공유: price_scraper lib/direct.js, 누구나 보고 고칠 수 있음) ----------
   const STORE = 'https://price-scraper-iota.vercel.app/api/direct';
-  const TOKEN = 'nbdb-direct-token';
-  try { localStorage.removeItem('nbdb-direct-draft'); } catch (e) { /* 초안 때 쓰던 저장본 */ }
-  let box = { items: [], goals: {} }, opened = false, mode = ''; // mode: '' 확인 전 · setup · login · change
-  let token = '';
-  try { token = localStorage.getItem(TOKEN) || ''; } catch (e) { /* 저장 불가 브라우저 */ }
-  const keep = (t) => { token = t; try { if (t) localStorage.setItem(TOKEN, t); else localStorage.removeItem(TOKEN); } catch (e) { /* 이번만 열림 */ } };
+  try { localStorage.removeItem('nbdb-direct-token'); } catch (e) { /* 비밀번호가 있던 때의 값 */ }
+  let box = { items: [], goals: {} }, opened = false, listErr = '', listing = false;
   const say = (t) => { $('dcMsg').textContent = t; };
   async function call(body) {
     let j;
     try {
-      const r = await fetch(STORE, body ? { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-direct-token': token }, body: JSON.stringify(body) } : {});
+      const r = await fetch(STORE, body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {});
       j = await r.json();
     } catch (e) { throw new Error('서버에 연결하지 못했어요'); }
-    if (!j.ok) throw Object.assign(new Error(j.error || '저장소 오류가 났어요'), { code: j.code });
+    if (!j.ok) throw new Error(j.error || '저장소 오류가 났어요');
     return j;
   }
-  function lockView(m, msg) {
-    mode = m;
-    opened = opened && m === 'change';
-    if (!opened) box = { items: [], goals: {} };
-    $('dcLock').hidden = false; $('dcOpen').hidden = true;
-    const fresh = m !== 'login';
-    $('dcLockForm').hidden = !m;
-    $('dcPw').value = ''; $('dcPw2').value = '';
-    $('dcPw').placeholder = fresh ? '새 비밀번호 (6자 이상)' : '비밀번호';
-    $('dcPw').autocomplete = fresh ? 'new-password' : 'current-password';
-    $('dcPw2').hidden = !fresh;
-    $('dcPwCancel').hidden = m !== 'change';
-    $('dcPwBtn').textContent = m === 'setup' ? '비밀번호 정하기' : m === 'change' ? '바꾸기' : '열기';
-    $('dcLockMsg').textContent = msg || { setup: '아직 비밀번호가 없어요. 팀에서 같이 쓸 비밀번호를 정하면 신규 계약 목록이 열려요.', login: '협의 중인 숙소가 있어 잠가 뒀어요. 팀 비밀번호를 넣으면 이 브라우저에서는 계속 열려 있어요.', change: '바꾸면 다른 사람은 새 비밀번호를 다시 넣어야 해요.' }[m];
-    renderKpis(); renderNew();
-  }
   async function openList() {
-    const j = await call({ action: 'list' });
-    box = { items: j.items, goals: j.goals }; opened = true; mode = 'open';
-    $('dcLock').hidden = true; $('dcOpen').hidden = false;
+    const j = await call();
+    box = { items: j.items, goals: j.goals }; opened = true; listErr = '';
     renderKpis(); renderNew();
   }
   async function enter() {
-    if (mode) return;
-    mode = 'wait';
-    try {
-      if (token) { try { await openList(); return; } catch (e) { if (e.code !== 'locked') throw e; keep(''); } }
-      lockView((await call()).hasPassword ? 'login' : 'setup');
-    } catch (e) { lockView('', `${e.message}. 맨 위 새로고침을 눌러 주세요.`); }
+    if (opened || listing) return;
+    listing = true;
+    try { await openList(); } catch (e) { listErr = e.message; renderNew(); }
+    listing = false;
   }
   // 화면은 이미 바꿔 두고 서버에 저장한다. 한 번에 하나씩 보내서 순서가 뒤바뀌지 않게 한다.
   let queue = Promise.resolve();
   function send(body, done) {
     say('저장하는 중…');
     queue = queue.then(() => call(body)).then((j) => { say('저장했어요'); if (done) done(j); }).catch(async (e) => {
-      if (e.code === 'locked') { keep(''); lockView('login', '비밀번호가 바뀌었어요. 다시 넣어 주세요. 방금 입력은 저장되지 않았어요.'); return; }
       try { await openList(); } catch (x) { /* 화면 그대로 */ }
       say(`저장하지 못했어요. ${e.message}`);
     });
@@ -211,7 +187,12 @@
   const signedIn = (y) => box.items.filter((it) => it.status !== '무산' && it.dates.signed && it.dates.signed <= today() && it.dates.signed.startsWith(y + '-'));
 
   function renderNew() {
-    if (!opened) { $('dcNew').textContent = ''; $('dcSteps').textContent = ''; $('dcNewSum').textContent = mode === 'setup' ? '비밀번호를 정해 주세요' : mode === 'login' ? '잠김' : ''; return; }
+    $('dcAdd').hidden = $('dcSteps').hidden = !opened;
+    if (!opened) {
+      $('dcNewSum').textContent = listErr ? '불러오지 못했어요' : '불러오는 중…';
+      $('dcNew').innerHTML = `<div class="dc-empty">${listErr ? `신규 계약을 불러오지 못했어요. ${esc(listErr)}<br>아래 새로고침을 눌러 주세요.` : '불러오는 중…'}</div>`;
+      return;
+    }
     const act = box.items.filter(live);
     const rest = box.items.length - act.length;
     $('dcNewSum').textContent = box.items.length ? `진행 ${act.length}곳${rest ? ` · 보류·무산 ${rest}곳` : ''}` : '아직 없음';
@@ -251,7 +232,7 @@
     $('dcKpis').innerHTML = card('기계약 숙소', ok ? `${rows.length}곳` : '-', ok ? `노출 중 ${shown()} · 숨김 ${rows.length - shown()}` : '')
       + card(`${year}년 판매된 숙소`, ok ? `${sold}곳` : '-', ok ? `기계약의 ${pct(sold, rows.length)}%` : '')
       + card(`${year}년 직계약 거래액`, ok ? short(gmv) : '-', ok ? `전체 거래액의 ${pct(gmv, total)}%` : '')
-      + (!opened ? card('신규 진행 중', '-', '비밀번호를 넣으면 보여요') + card(`${year}년 신규 계약 완료`, '-', '비밀번호를 넣으면 보여요') : card('신규 진행 중', `${box.items.filter((it) => live(it) && !signed(it)).length}곳`, '계약 완료 전 단계')
+      + (!opened ? card('신규 진행 중', '-', '') + card(`${year}년 신규 계약 완료`, '-', '') : card('신규 진행 중', `${box.items.filter((it) => live(it) && !signed(it)).length}곳`, '계약 완료 전 단계')
       + card(`${year}년 신규 계약 완료`, `${done}건`, `목표 <input type="number" id="dcGoal" min="0" max="9999" value="${goal ?? ''}" aria-label="${year}년 신규 계약 목표"> 건${goal ? ` · ${pct(done, goal)}%` : ''}`));
   }
 
@@ -290,29 +271,9 @@
       renderKpis(); renderNew();
     }).then(() => { btn.disabled = false; });
   });
-  $('dcLockForm').addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const pw = $('dcPw').value, m = mode;
-    const tell = (t) => { $('dcLockMsg').textContent = t; };
-    if (m !== 'login') {
-      if (pw.length < 6) { tell('비밀번호는 6자 이상으로 정해 주세요.'); return; }
-      if (pw !== $('dcPw2').value) { tell('두 칸이 서로 달라요.'); return; }
-    } else if (!pw) { tell('비밀번호를 넣어 주세요.'); return; }
-    $('dcPwBtn').disabled = true; tell('확인하는 중…');
-    try {
-      keep((await call({ action: m === 'change' ? 'password' : m, password: pw })).token);
-      await openList();
-      if (m !== 'login') say(m === 'setup' ? '비밀번호를 정했어요' : '비밀번호를 바꿨어요');
-      $('dcPw').value = ''; $('dcPw2').value = '';
-    } catch (x) { if (x.code === 'has_password') lockView('login', '방금 다른 사람이 비밀번호를 정했어요. 그 비밀번호를 넣어 주세요.'); else tell(x.message); }
-    $('dcPwBtn').disabled = false;
-  });
-  $('dcPwChange').addEventListener('click', () => { lockView('change'); $('dcPw').focus(); });
-  $('dcPwCancel').addEventListener('click', () => { mode = 'open'; $('dcLock').hidden = true; $('dcOpen').hidden = false; renderNew(); });
-  $('dcOut').addEventListener('click', () => { keep(''); lockView('login'); });
   $('dcReload').addEventListener('click', async () => {
     say('불러오는 중…');
-    try { await queue; await openList(); say('새로 불러왔어요'); } catch (x) { if (x.code === 'locked') { keep(''); lockView('login'); } else say(x.message); }
+    try { await queue; await openList(); say('새로 불러왔어요'); } catch (x) { say(x.message); }
   });
   $('dcSteps').addEventListener('click', (e) => {
     const b = e.target.closest('[data-step]'); if (!b) return;
@@ -414,7 +375,7 @@
     try {
       await loadXlsx();
       XLSX.writeFile(workbook(), `직계약현황_${today().replace(/-/g, '')}.xlsx`);
-      say(opened ? '엑셀을 내려받았어요' : '기계약만 내려받았어요. 신규 계약은 비밀번호를 넣어야 들어가요');
+      say(opened ? '엑셀을 내려받았어요' : '신규 계약을 못 불러와서 기계약만 내려받았어요');
     } catch (e) { say(String(e.message || e)); }
   });
 })();
