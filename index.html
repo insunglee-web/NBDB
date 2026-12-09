@@ -3060,13 +3060,16 @@ function computeAndRenderProduct(){
   const shortName = (k) => { const t = k.replace(/^\s*\[[^\]]*\]\s*/, ''); const n = narrow ? 22 : 38; return t.length > n ? t.slice(0, n - 1) + '…' : t; };
   renderChart('chartTopProducts','bar', top20.map((x,i)=>(i+1)+'. '+shortName(x[0])), [{label:'거래액', data:top20.map(x=>x[1]), backgroundColor:PALETTE[0]}], false, true);
   const pc = Chart.getChart('chartTopProducts');
-  if(pc){
-    pc.options.scales.y.ticks.autoSkip = false;
-    pc.options.scales.y.ticks.font = { size: narrow ? 11 : 12.5 };
-    pc.options.plugins.tooltip = pc.options.plugins.tooltip || {};
-    pc.options.plugins.tooltip.callbacks = Object.assign({}, pc.options.plugins.tooltip.callbacks, { title: (items) => items.length ? top20[items[0].dataIndex][0] : '' });
-    pc.update('none');
-  }
+  // 차트 설정은 Chart.js 프록시라 객체를 통째로 다시 넣으면(tooltip = tooltip) 무한 반복이 난다 → 값만 바꾼다.
+  // 그래프가 실패해도 아래 공급사 표(03-B)는 그려지게 따로 감싼다.
+  try{
+    if(pc){
+      pc.options.scales.y.ticks.autoSkip = false;
+      pc.options.scales.y.ticks.font = { size: narrow ? 11 : 12.5 };
+      pc.options.plugins.tooltip.callbacks.title = (items) => items.length ? top20[items[0].dataIndex][0] : '';
+      pc.update('none');
+    }
+  }catch(err){ console.error('[대시보드] chartTopProducts 설정 오류:', err); }
 
   // supplier table
   const bySup = {};
