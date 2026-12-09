@@ -1,9 +1,11 @@
 // 직계약 현황 탭. 대시보드 전역(DERIVED, activeRows, FILTERS, escapeHtml)은 읽기만 한다.
 (() => {
-  const API = 'https://price-scraper-iota.vercel.app/api/nolbal-facilities';
+  const API = 'https://price-scraper-iota.vercel.app/api/nolbal-facilities?scope=special';
   const STEPS = [['contact', '컨택 예정'], ['meeting', '담당자 미팅 완료'], ['nego', '계약 중'], ['signed', '계약 완료'], ['setup', '상품 등록 중'], ['open', '판매 시작']];
-  const STATE = { on: '판매 중', slow: '최근 판매 없음', none: '판매 이력 없음' };
-  const VENDOR = /아고다|agoda|온다|웹투어|호텔스토리/i; // 같은 이름으로 들어오는 벤더 예약은 직계약 실적이 아님
+  const STATE = { on: '최근 판매 있음', slow: '최근 판매 없음', none: '판매 이력 없음' };
+  const VENDOR = /아고다|agoda|온다|웹투어|호텔스토리/i; // 같은 이름으로 들어오는 벤더 예약은 직계약 실적이 아님 ([특가] 로 팔린 건은 공급사와 상관없이 직계약)
+  const SPECIAL = /^\s*\[\s*특가/;
+  const TYPE = { DIRECT_DEAL: '직계약', DIRECT_AGENCY: '대행사' };
   const $ = (id) => document.getElementById(id);
   const esc = (s) => escapeHtml(s);
   const pad = (n) => String(n).padStart(2, '0');
@@ -84,10 +86,21 @@
     try {
       const j = await (await fetch(API)).json();
       if (!j.ok || !j.facilities.length) throw new Error(j.error || '목록이 비어 있어요');
-      stays = j.facilities;
+      stays = merge(j.facilities);
     } catch (e) { stayErr = String(e.message || e); }
     loading = false;
     render();
+  }
+
+  // 같은 숙소가 번호(PK)만 다르게 여러 번 등록돼 있어 이름으로 합친다. 대표는 노출 중 > 직계약 > 최근 번호.
+  function merge(list) {
+    const by = new Map();
+    for (const s of list) { const k = nameKey(s.name); if (!by.has(k)) by.set(k, []); by.get(k).push(s); }
+    const rank = (s) => (s.display ? 2 : 0) + (s.type === 'DIRECT_DEAL' ? 1 : 0);
+    return [...by.values()].map((g) => {
+      g.sort((a, b) => rank(b) - rank(a) || b.id - a.id);
+      return { ...g[0], pks: g.map((s) => s.id) };
+    });
   }
 
   // ---------- 기계약 집계 ----------
@@ -98,7 +111,7 @@
     const from90 = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 90);
     const by = new Map();
     rows = (stays || []).map((s) => {
-      const r = { pk: s.id, name: s.name, region: '', supplier: '', gmv: 0, n: 0, prev: 0, first: null, last: null, prods: new Map() };
+      const r = { pk: s.id, pks: s.pks, name: s.name, show: s.display ? '노출 중' : '숨김', type: TYPE[s.type] || s.type || '-', region: '', supplier: s.vendor || '', gmv: 0, n: 0, prev: 0, first: null, last: null, prods: new Map() };
       by.set(nameKey(s.name), r);
       return r;
     });
@@ -106,11 +119,11 @@
     for (const d of activeRows(DERIVED)) {
       const y = d.created.getFullYear();
       if (y === year) total += d.price;
-      if (VENDOR.test(d.supplier)) continue;
+      if (VENDOR.test(d.supplier) && !SPECIAL.test(d.stay)) continue;
       const r = by.get(nameKey(d.stay));
       if (!r) continue;
       if (!r.first || d.created < r.first) r.first = d.created;
-      if (!r.last || d.created > r.last) { r.last = d.created; r.supplier = d.supplier; r.region = d.region1; }
+      if (!r.last || d.created > r.last) { r.last = d.created; r.region = d.region1; }
       if (y === year) {
         r.gmv += d.price; r.n++;
         const p = r.prods.get(d.product) || { n: 0, gmv: 0 };
@@ -125,15 +138,16 @@
   }
 
   const prevLabel = () => (year === thisYear() ? '전년 같은 기간' : '전년');
+  const shown = () => rows.filter((r) => r.show === '노출 중').length;
   const countState = (k) => rows.filter((r) => r.state === k).length;
 
   function shownOld() {
     const squash = (s) => s.toLowerCase().replace(/\s+/g, '');
-    const q = squash($('dcQ').value), st = $('dcState').value, rg = $('dcRegion').value;
+    const q = squash($('dcQ').value), st = $('dcState').value, rg = $('dcRegion').value, sh = $('dcShow').value, ty = $('dcType').value;
     const blank = (v) => v === null || v === '';
     const val = (r) => (r[sort] instanceof Date ? +r[sort] : r[sort]);
     return rows
-      .filter((r) => (!st || r.state === st) && (!rg || r.region === rg) && (!q || squash(r.name + r.supplier + r.pk).includes(q)))
+      .filter((r) => (!st || r.state === st) && (!rg || r.region === rg) && (!sh || r.show === sh) && (!ty || r.type === ty) && (!q || squash(r.name + r.supplier + r.pks.join(' ')).includes(q)))
       .sort((a, b) => {
         const x = val(a), y = val(b);
         if (blank(x) || blank(y)) return blank(x) - blank(y); // 빈 값은 늘 아래
@@ -150,7 +164,7 @@
         : '직계약 목록을 불러오는 중…'}</div>`;
       return;
     }
-    $('dcOldSum').textContent = `${rows.length}곳 · 판매 중 ${countState('on')} · 최근 판매 없음 ${countState('slow')} · 판매 이력 없음 ${countState('none')}`;
+    $('dcOldSum').textContent = `${rows.length}곳 · 노출 중 ${shown()} · 숨김 ${rows.length - shown()}`;
     const rg = $('dcRegion').value;
     const regions = [...new Set(rows.map((r) => r.region).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'ko'));
     $('dcRegion').innerHTML = '<option value="">지역 전체</option>' + regions.map((x) => `<option${x === rg ? ' selected' : ''}>${esc(x)}</option>`).join('');
@@ -158,7 +172,7 @@
     $('dcOldN').textContent = `${list.length}곳 · 거래액 ${num(list.reduce((a, r) => a + r.gmv, 0))}원`;
     if (!list.length) { $('dcOld').innerHTML = '<div class="dc-empty">조건에 맞는 숙소가 없어요.</div>'; return; }
 
-    const H = [['name', '숙소명'], ['region', '지역'], ['supplier', '계약처'], ['state', '판매 상태'], ['gmv', `${year}년 거래액`, 1], ['n', '예약', 1],
+    const H = [['name', '숙소명'], ['region', '지역'], ['supplier', '계약처'], ['type', '유형'], ['show', '노출'], ['state', '판매 상태'], ['gmv', `${year}년 거래액`, 1], ['n', '예약', 1],
       ['prev', prevLabel(), 1], ['diff', '증감', 1], ['pc', '판매 상품', 1], ['first', '첫 예약'], ['last', '마지막 예약']];
     const head = H.map(([k, l, r]) => {
       const on = sort === k;
@@ -168,16 +182,16 @@
     const body = list.map((r) => {
       const on = openPk === r.pk;
       const diff = r.diff === null ? '-' : `${r.diff > 0 ? '+' : ''}${Math.round(r.diff * 100)}%`;
-      let html = `<tr><td><button type="button" class="dc-name" data-pk="${r.pk}" aria-expanded="${on}">${esc(r.name)}</button> <small>${r.pk}</small></td>`
+      let html = `<tr><td><button type="button" class="dc-name" data-pk="${r.pk}" aria-expanded="${on}">${esc(r.name)}</button> <small>${r.pk}${r.pks.length > 1 ? ` 외 ${r.pks.length - 1}` : ''}</small></td>`
         + `<td>${esc(r.region) || '-'}</td><td class="dc-sup" title="${esc(r.supplier)}">${esc(r.supplier) || '-'}</td>`
-        + `<td><span class="dc-tag ${r.state}">${STATE[r.state]}</span></td><td class="r">${num(r.gmv)}</td><td class="r">${num(r.n)}</td>`
+        + `<td>${esc(r.type)}</td><td>${r.show}</td><td><span class="dc-tag ${r.state}">${STATE[r.state]}</span></td><td class="r">${num(r.gmv)}</td><td class="r">${num(r.n)}</td>`
         + `<td class="r">${num(r.prev)}</td><td class="r">${diff}</td><td class="r">${r.pc}</td><td>${day(r.first)}</td><td>${day(r.last)}</td></tr>`;
       if (on) {
         const ps = prodsOf(r);
         html += `<tr class="dc-prod"><td colspan="${H.length}">`
           + (ps.length ? `<ul>${ps.slice(0, 15).map(([p, v]) => `<li><span>${esc(p)}</span><span>${num(v.n)}건</span><span>${num(v.gmv)}원</span></li>`).join('')}</ul>` : `${year}년에 팔린 상품이 없어요. `)
           + (ps.length > 15 ? `<small>그 밖의 상품 ${ps.length - 15}개는 엑셀에 있어요.</small> ` : '')
-          + `<a href="https://nolbal.com/stay/detail/${r.pk}" target="_blank" rel="noopener">놀발 페이지 열기</a></td></tr>`;
+          + `<a href="https://nolbal.com/stay/detail/${r.pk}" target="_blank" rel="noopener">놀발 페이지 열기</a>${r.pks.length > 1 ? ` <small>합친 번호: ${r.pks.join(', ')}</small>` : ''}</td></tr>`;
       }
       return html;
     }).join('');
@@ -234,7 +248,7 @@
     const done = signedIn(year).length, goal = box.goals[year];
     const card = (l, v, d) => `<div class="kpi"><div class="label">${l}</div><div class="value">${v}</div><div class="delta">${d}</div></div>`;
     // 전년 대비는 넣지 않는다: 지금 노출 중인 숙소만 있어서 그사이 빠진 숙소만큼 부풀려진다
-    $('dcKpis').innerHTML = card('기계약 숙소', ok ? `${rows.length}곳` : '-', '지금 노출 중인 직계약')
+    $('dcKpis').innerHTML = card('기계약 숙소', ok ? `${rows.length}곳` : '-', ok ? `노출 중 ${shown()} · 숨김 ${rows.length - shown()}` : '')
       + card(`${year}년 판매된 숙소`, ok ? `${sold}곳` : '-', ok ? `기계약의 ${pct(sold, rows.length)}%` : '')
       + card(`${year}년 직계약 거래액`, ok ? short(gmv) : '-', ok ? `전체 거래액의 ${pct(gmv, total)}%` : '')
       + (!opened ? card('신규 진행 중', '-', '비밀번호를 넣으면 보여요') + card(`${year}년 신규 계약 완료`, '-', '비밀번호를 넣으면 보여요') : card('신규 진행 중', `${box.items.filter((it) => live(it) && !signed(it)).length}곳`, '계약 완료 전 단계')
@@ -334,7 +348,7 @@
     if (n) n.focus();
   });
   $('dcQ').addEventListener('input', renderOld);
-  $('dcState').addEventListener('change', renderOld);
+  for (const id of ['dcState', 'dcShow', 'dcType']) $(id).addEventListener('change', renderOld);
   $('dcRegion').addEventListener('change', renderOld);
   $('dcOld').addEventListener('click', (e) => {
     if (e.target.closest('[data-retry]')) { stayErr = ''; render(); return; }
@@ -342,7 +356,7 @@
     if (!s && !p) return;
     if (s) {
       const k = s.dataset.sort;
-      if (sort === k) dir = -dir; else { sort = k; dir = ['name', 'region', 'supplier', 'state'].includes(k) ? 1 : -1; }
+      if (sort === k) dir = -dir; else { sort = k; dir = ['name', 'region', 'supplier', 'type', 'show', 'state'].includes(k) ? 1 : -1; }
     } else openPk = openPk === +p.dataset.pk ? null : +p.dataset.pk;
     const y = $('dcOld').scrollTop;
     renderOld();
@@ -375,19 +389,19 @@
     const day = (d) => (d ? iso(d) : '');
     add('요약', [
       ['직계약 현황', `${today()} 기준`], ['거래액 기준', `예약 생성일 ${year}년, ${FILTERS.includeCancelled ? '취소 포함' : '취소 제외'}`], [],
-      ['항목', '값'], ['기계약 숙소', rows.length], ['판매 중 (최근 90일 예약)', countState('on')], ['최근 판매 없음', countState('slow')], ['판매 이력 없음', countState('none')],
+      ['항목', '값'], ['기계약 숙소 ([특가], 같은 이름은 한 곳)', rows.length], ['노출 중', shown()], ['숨김', rows.length - shown()], ['최근 판매 있음 (90일 안 예약)', countState('on')], ['최근 판매 없음', countState('slow')], ['판매 이력 없음', countState('none')],
       [`${year}년 직계약 거래액`, rows.reduce((a, r) => a + r.gmv, 0)], [`${year}년 전체 거래액`, total], [],
       ...(!opened ? [] : [['신규 계약 단계', '진행 숙소'], ...STEPS.map(([, l], i) => [l, box.items.filter((it) => live(it) && stepOf(it) === i).length]), [],
       [`${year}년 신규 계약 완료`, signedIn(year).length], [`${year}년 신규 계약 목표`, box.goals[year] ?? '']]),
-    ], [30, 34]);
+    ], [38, 34]);
     if (opened) add('신규 계약', [
       ['숙소명', '지역', '우리 담당', '현재 단계', ...STEPS.map(([, l]) => l), '상태', '메모'],
       ...box.items.map((it) => [it.name, it.region, it.owner, STEPS[stepOf(it)][1], ...STEPS.map(([k]) => it.dates[k] || ''), it.status, it.memo]),
     ], [28, 12, 12, 16, 12, 16, 12, 12, 14, 12, 8, 40]);
     add('기계약', [
-      ['PK', '숙소명', '지역', '계약처', '판매 상태', `${year}년 거래액`, '예약 건수', `${prevLabel()} 거래액`, '증감(%)', '판매 상품 수', '첫 예약(2023년부터)', '마지막 예약'],
-      ...all.map((r) => [r.pk, r.name, r.region, r.supplier, STATE[r.state], r.gmv, r.n, r.prev, r.diff === null ? '' : Math.round(r.diff * 100), r.pc, day(r.first), day(r.last)]),
-    ], [9, 32, 14, 32, 14, 16, 10, 20, 9, 12, 19, 12]);
+      ['PK', '숙소명', '지역', '계약처', '유형', '노출', '판매 상태', `${year}년 거래액`, '예약 건수', `${prevLabel()} 거래액`, '증감(%)', '판매 상품 수', '첫 예약(2023년부터)', '마지막 예약', '합친 PK'],
+      ...all.map((r) => [r.pk, r.name, r.region, r.supplier, r.type, r.show, STATE[r.state], r.gmv, r.n, r.prev, r.diff === null ? '' : Math.round(r.diff * 100), r.pc, day(r.first), day(r.last), r.pks.length > 1 ? r.pks.join(', ') : '']),
+    ], [9, 32, 14, 32, 8, 9, 15, 16, 10, 20, 9, 12, 19, 12, 24]);
     add('기계약 상품별', [
       ['PK', '숙소명', '상품명', '예약 건수', `${year}년 거래액`],
       ...all.flatMap((r) => prodsOf(r).map(([p, v]) => [r.pk, r.name, p, v.n, v.gmv])),

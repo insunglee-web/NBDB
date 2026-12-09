@@ -893,14 +893,17 @@ html{scroll-padding-top:calc(var(--headH, 68px) + 8px);}
         <div class="dc-in">
           <div class="dc-bar">
             <input id="dcQ" type="search" placeholder="숙소명·계약처 검색" aria-label="숙소명·계약처 검색">
-            <select id="dcState" aria-label="판매 상태"><option value="">판매 상태 전체</option><option value="on">판매 중</option><option value="slow">최근 판매 없음</option><option value="none">판매 이력 없음</option></select>
+            <select id="dcState" aria-label="판매 상태"><option value="">판매 상태 전체</option><option value="on">최근 판매 있음</option><option value="slow">최근 판매 없음</option><option value="none">판매 이력 없음</option></select>
+            <select id="dcShow" aria-label="노출"><option value="">노출 전체</option><option>노출 중</option><option>숨김</option></select>
+            <select id="dcType" aria-label="유형"><option value="">유형 전체</option><option>직계약</option><option>대행사</option></select>
             <select id="dcRegion" aria-label="지역"><option value="">지역 전체</option></select>
             <span id="dcOldN"></span>
           </div>
           <div class="dc-scroll tall" id="dcOld"></div>
           <p class="dc-help">
-            <b>기계약</b> = 놀발 어드민에서 계약 유형이 직계약이고 지금 노출 중인 숙소. 아고다·온다·웹투어·호텔스토리로 들어온 예약은 뺐어요. 숙소명을 누르면 팔린 상품이 나와요.<br>
-            <b>판매 중</b> = 최근 90일 안에 예약이 있음 · <b>최근 판매 없음</b> = 예약은 있었지만 90일 넘게 끊김 · <b>판매 이력 없음</b> = 2023년부터 예약이 없음<br>
+            <b>기계약</b> = 놀발 어드민에 [특가]로 등록된 숙소 전부. 이름이 같은 숙소는 번호가 여러 개여도 한 곳으로 세요. 숙소명을 누르면 팔린 상품이 나와요.<br>
+            <b>유형</b> = 어드민 계약 유형(직계약 / 여행의 완성·플레이스엠 같은 대행사) · <b>숨김</b> = 지금 놀발에 노출하지 않는 숙소. 계약이 끝났는지는 어드민에 나오지 않아요.<br>
+            <b>최근 판매 있음</b> = 최근 90일 안에 예약이 있음 · <b>최근 판매 없음</b> = 예약은 있었지만 90일 넘게 끊김 · <b>판매 이력 없음</b> = 2023년부터 예약이 없음<br>
             거래액은 예약 생성일 기준이고, 위쪽 기간·공급사·지역 필터는 적용되지 않아요. 「취소 미포함 / 취소 포함」은 따라요.
           </p>
         </div>
@@ -6744,7 +6747,7 @@ loadData();
 })();
 </script>
 
-<script src="direct/direct.js?v=20261209c"></script>
+<script src="direct/direct.js?v=20261209d"></script>
 <script>
 // 메뉴 묶음: 큰 메뉴(실적·판매 분석·가격·마케팅·제작·점검)를 누르면 그 안의 세부 탭만 보인다. 마지막에 본 탭을 기억.
 (() => {
