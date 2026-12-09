@@ -63,3 +63,5 @@
 .dc-new tr.off td{opacity:.5;}
 .dc-del{border:0; background:none; color:var(--sub); font:inherit; font-size:12.5px; cursor:pointer; padding:6px; border-radius:6px;}
 .dc-del:hover,.dc-del.armed{color:var(--coral); font-weight:700;}
+.dc-in td a{color:var(--text); text-decoration:underline; text-decoration-color:#B8C1CE; text-underline-offset:3px;}
+.dc-in td a:hover{color:var(--teal);}
