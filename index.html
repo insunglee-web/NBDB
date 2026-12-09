@@ -18,6 +18,7 @@
 <script src="detail/short.js?v=20261203a"></script>
 <script src="detail/edit.js?v=20261203e"></script>
 <link rel="stylesheet" href="report/report.css?v=20261031b">
+<link rel="stylesheet" href="direct/direct.css?v=20261209c">
 <script src="report/report.js?v=20261031b"></script>
 <style>
 :root{
@@ -751,6 +752,7 @@ html{scroll-padding-top:calc(var(--headH, 68px) + 8px);}
     <div class="tab" data-tab="partner">연동사별 실적</div>
     <div class="tab" data-tab="kpi">월별 KPI</div>
     <div class="tab" data-tab="sales">매출 분석</div>
+    <div class="tab" data-tab="direct">직계약 현황</div>
     <div class="tab" data-tab="product">상품·공급사</div>
     <div class="tab" data-tab="region">지역·채널</div>
     <div class="tab" data-tab="customer">고객 분석</div>
@@ -849,6 +851,60 @@ html{scroll-padding-top:calc(var(--headH, 68px) + 8px);}
         <div class="cap">X축=월(연동사별로 나란히), Y축=거래액. 막대에 마우스를 올리면 거래액과 예약건수가 함께 표시됩니다. 이 그래프는 상단 조회기간(시작일/종료일) 필터와 무관하게 선택한 연도 전체를 기준으로 집계합니다 (공급사/지역 필터·취소포함여부는 반영).</div>
         <div class="chart-box tall" style="height:420px;"><canvas id="chartPartnerMonthly"></canvas></div>
       </div>
+    </div>
+
+    <!-- 직계약 현황 (기계약: 놀발 어드민 직계약 목록 + 예약 내역 / 신규 계약: 직접 입력) -->
+    <div class="section" id="sec-direct">
+      <div class="section-title"><span class="num">01-D</span>직계약 현황</div>
+      <div class="dc-bar">
+        <select id="dcYear" aria-label="기준 연도"></select>
+        <span id="dcNote"></span>
+        <span class="sp" id="dcMsg" role="status"></span>
+        <button class="btn" id="dcXlsx" type="button">엑셀 다운로드</button>
+      </div>
+      <div class="dc-kpis" id="dcKpis"></div>
+
+      <details class="dc-fold" open>
+        <summary><b>신규 계약</b><span id="dcNewSum"></span></summary>
+        <div class="dc-in" id="dcLock">
+          <form class="dc-bar" id="dcLockForm">
+            <input type="text" name="username" value="nbdb-direct" autocomplete="username" hidden>
+            <input type="password" id="dcPw" maxlength="100" aria-label="비밀번호">
+            <input type="password" id="dcPw2" maxlength="100" placeholder="한 번 더" aria-label="비밀번호 확인" autocomplete="new-password" hidden>
+            <button class="btn pm-primary" type="submit" id="dcPwBtn">열기</button>
+            <button class="btn" type="button" id="dcPwCancel" hidden>취소</button>
+          </form>
+          <p class="dc-help" id="dcLockMsg" role="status">확인하는 중…</p>
+        </div>
+        <div class="dc-in" id="dcOpen" hidden>
+          <div class="dc-steps" id="dcSteps" role="group" aria-label="단계별 보기"></div>
+          <form class="dc-bar" id="dcAdd">
+            <input id="dcAddName" type="text" maxlength="120" placeholder="새로 컨택할 숙소명" aria-label="숙소명" style="flex:1; max-width:320px;">
+            <button class="btn pm-primary" type="submit">추가</button>
+            <span>단계 칸을 누르면 날짜를 넣을 수 있어요.</span>
+          </form>
+          <div class="dc-scroll" id="dcNew"></div>
+          <div class="dc-bar" style="margin:12px 0 0;"><button class="btn" type="button" id="dcReload">새로고침</button><button class="btn" type="button" id="dcPwChange">비밀번호 변경</button><button class="btn" type="button" id="dcOut">잠그기</button></div>
+        </div>
+      </details>
+
+      <details class="dc-fold">
+        <summary><b>기계약</b><span id="dcOldSum">불러오는 중…</span></summary>
+        <div class="dc-in">
+          <div class="dc-bar">
+            <input id="dcQ" type="search" placeholder="숙소명·계약처 검색" aria-label="숙소명·계약처 검색">
+            <select id="dcState" aria-label="판매 상태"><option value="">판매 상태 전체</option><option value="on">판매 중</option><option value="slow">최근 판매 없음</option><option value="none">판매 이력 없음</option></select>
+            <select id="dcRegion" aria-label="지역"><option value="">지역 전체</option></select>
+            <span id="dcOldN"></span>
+          </div>
+          <div class="dc-scroll tall" id="dcOld"></div>
+          <p class="dc-help">
+            <b>기계약</b> = 놀발 어드민에서 계약 유형이 직계약이고 지금 노출 중인 숙소. 아고다·온다·웹투어·호텔스토리로 들어온 예약은 뺐어요. 숙소명을 누르면 팔린 상품이 나와요.<br>
+            <b>판매 중</b> = 최근 90일 안에 예약이 있음 · <b>최근 판매 없음</b> = 예약은 있었지만 90일 넘게 끊김 · <b>판매 이력 없음</b> = 2023년부터 예약이 없음<br>
+            거래액은 예약 생성일 기준이고, 위쪽 기간·공급사·지역 필터는 적용되지 않아요. 「취소 미포함 / 취소 포함」은 따라요.
+          </p>
+        </div>
+      </details>
     </div>
 
     <!-- MONTHLY KPI — 숙박 월별 KPI (목표·실적: 저장본 kpi/stay-kpi.json / 월 상세·취소 제외: 원데이터) -->
@@ -2655,6 +2711,7 @@ const TAB_RENDER = {
   customer: [['computeAndRenderCustomer', computeAndRenderCustomer]],
   coupon: [['computeAndRenderCoupon', computeAndRenderCoupon]],
   smart: [['renderSmart', renderSmart]],
+  direct: [['renderDirect', () => window.renderDirect()]],
 };
 let TAB_DIRTY = new Set();
 function renderTab(tab){
@@ -6687,11 +6744,12 @@ loadData();
 })();
 </script>
 
+<script src="direct/direct.js?v=20261209c"></script>
 <script>
 // 메뉴 묶음: 큰 메뉴(실적·판매 분석·가격·마케팅·제작·점검)를 누르면 그 안의 세부 탭만 보인다. 마지막에 본 탭을 기억.
 (() => {
   const GROUPS = {
-    perf: ['exec', 'kpi', 'sales'],
+    perf: ['exec', 'kpi', 'sales', 'direct'],
     anal: ['partner', 'product', 'region', 'customer', 'coupon', 'smart'],
     price: ['competitor', 'lowest', 'yearprice'],
     mkt: ['promo', 'gonggu', 'creator', 'report'],
