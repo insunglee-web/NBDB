@@ -1624,6 +1624,24 @@ html{scroll-padding-top:calc(var(--headH, 68px) + 8px);}
         .sm-card tr.cx td{color:var(--sub); text-decoration:line-through;}
         .sm-empty{padding:30px 0; text-align:center; color:var(--sub);}
         .sm-help{font-size:12.5px; color:var(--sub); line-height:1.7;}
+        .sm-card h3 .note{font-weight:400; font-size:13px; color:var(--sub); margin-left:6px;}
+        .sm-fold{background:var(--panel); border:1px solid var(--line); border-radius:10px; margin-bottom:14px;}
+        .sm-fold>summary{padding:14px 16px; cursor:pointer; font-size:15px; font-weight:700; list-style:none; display:flex; align-items:center; gap:8px;}
+        .sm-fold>summary::-webkit-details-marker{display:none;}
+        .sm-fold>summary::before{content:""; width:7px; height:7px; border-right:2px solid var(--sub); border-bottom:2px solid var(--sub); transform:rotate(-45deg);}
+        .sm-fold[open]>summary::before{transform:rotate(45deg);}
+        .sm-fold>summary .note{font-weight:400; font-size:13px; color:var(--sub);}
+        .sm-fold>summary:focus-visible{outline:2px solid var(--teal); outline-offset:-2px; border-radius:10px;}
+        .sm-fold>.sm-scroll{padding:0 16px 14px;}
+        .sm-settle{margin-top:18px;}
+        .sm-drop{display:flex; flex-direction:column; gap:4px; align-items:center; justify-content:center; text-align:center; border:2px dashed #CBD2DC; border-radius:10px; padding:22px 16px; cursor:pointer; color:var(--sub); font-size:13px;}
+        .sm-drop b{color:var(--text); font-size:15px;}
+        .sm-drop:hover,.sm-drop.on{border-color:var(--teal); background:#F0F8F7;}
+        .sm-drop:focus-within{outline:2px solid var(--teal); outline-offset:2px;}
+        .sm-drop input{position:absolute; width:1px; height:1px; opacity:0;}
+        .sm-msg{font-size:13.5px; margin:10px 0; min-height:18px;}
+        .sm-settle .sm-kpis .kpi.sm-warn{border-color:#F0C9A8; background:#FFF8F1;}
+        .sm-settle .sm-card{margin:0 0 12px; padding:12px 0 0; border:0;}
       </style>
       <div class="sm-bar">
         <select id="smPeriod" aria-label="기간">
@@ -1636,16 +1654,33 @@ html{scroll-padding-top:calc(var(--headH, 68px) + 8px);}
         <button class="btn" id="smCsv" type="button">엑셀(CSV) 받기</button>
       </div>
       <div class="sm-kpis" id="smKpis"></div>
-      <div class="sm-grid">
-        <div class="sm-card"><h3>월별</h3><div class="sm-scroll" id="smMonthly"></div></div>
-        <div class="sm-card"><h3>숙소별</h3><div class="sm-scroll" id="smStays"></div></div>
-      </div>
-      <div class="sm-card"><h3>주문 목록 <span class="note" id="smListN" style="font-weight:400; font-size:13px; color:var(--sub);"></span></h3><div class="sm-scroll" id="smList"></div></div>
+      <div class="sm-card" style="margin-bottom:14px;"><h3>월별</h3><div class="sm-scroll" id="smMonthly"></div></div>
+      <details class="sm-fold"><summary>숙소별</summary><div class="sm-scroll" id="smStays"></div></details>
+      <details class="sm-fold"><summary>주문 목록 <span class="note" id="smListN"></span></summary><div class="sm-scroll" id="smList"></div></details>
       <p class="sm-help" style="margin-top:12px;">
         놀발 어드민 예약 내역에서 <b>채널명이 「네이버스마트스토어」</b>인 예약만 모았어요(주문일 기준, 대시보드 위쪽 필터와 무관).
         <b>거래액</b> = 판매가(취소 제외) · <b>놀발 수수료</b> = 놀발 매출 · <b>네이버 수수료</b> = 스마트스토어 채널 수수료 · <b>입금액</b> = 네이버에서 들어오는 금액(판매가 − 네이버 수수료).
         취소된 주문은 목록에 줄을 그어 보여 주고, 합계에 넣을지는 오른쪽 위 「취소 미포함 / 취소 포함」을 따라요.
       </p>
+
+      <div class="sm-card sm-settle">
+        <h3>정산 확인 <span class="note">네이버 정산내역 ↔ 어드민 예약</span></h3>
+        <p class="sm-help" style="margin-bottom:10px;">
+          네이버 주문·정산 내역은 API로 받아올 수 없어 <b>직접 올려 주셔야 해요</b>.
+          스마트스토어센터 › 정산관리 › 정산 내역 상세에서 엑셀로 받은 파일(PaySettleDetail.xlsx)을 올리면
+          스마트스토어 주문번호로 어드민 예약과 맞춰 보고, 요약은 아래에 보여 주고 결과 엑셀을 바로 내려받아요.
+        </p>
+        <label class="sm-drop" id="smStDrop">
+          <input type="file" id="smStFile" accept=".xlsx,.xls,.csv">
+          <b>정산내역 파일 올리기</b><span>여기에 끌어다 놓거나 눌러서 고르세요 · 파일은 이 브라우저 안에서만 읽고 서버로 보내지 않아요</span>
+        </label>
+        <p class="sm-msg" id="smStMsg" role="status"></p>
+        <div id="smStOut"></div>
+        <p class="sm-help" style="margin-top:12px;">
+          <b>대조 기준</b> 네이버 정산기준금액(A) = 어드민 판매가 · 수수료(B+C+D) = 어드민 채널 수수료(2원 이하는 반올림으로 봄) · 일반정산인데 어드민이 취소면 확인 필요 ·
+          체크아웃 전에 정산된 예약은 어드민 「예약 확정」이 맞아요(숙박 전 정산) · 정산 후 취소 등 다른 정산상태는 어드민 반영을 확인하라고 표시해요.
+        </p>
+      </div>
     </div>
 
     <!-- 지난 안내 점검 (데이터: stale/stale.json — price_scraper scripts/stale-collect·check·publish 가 매일 아침 갱신) -->
@@ -2348,7 +2383,8 @@ async function loadFromApi(onProgress){
       done++; if(onProgress) onProgress(done, months.length);
     }
   }));
-  const first = parts.find(p => p && p.labels);
+  // 칸 이름은 칸이 가장 많은 달 기준 (새 칸은 맨 뒤에 붙고, 서버에 오래 저장된 옛 달에는 아직 없을 수 있음)
+  const first = parts.filter(p => p && p.labels).sort((a, b) => b.labels.length - a.labels.length)[0];
   return { labels: first.labels, ids: first.ids, rows: parts.flatMap(p => p.rows || []), stale: parts.filter(p => p && p.stale).map(p => ({ month: p.month, at: p.cachedAt })) };
 }
 
@@ -2673,7 +2709,7 @@ function renderSmart(){
   el('smKpis').innerHTML = cards.map(([l,v,s]) => `<div class="kpi"><div class="label">${l}</div><div class="value">${v}</div>${s ? `<div class="delta flat">${s}</div>` : ''}</div>`).join('');
   if(!rows.length){
     ['smMonthly','smStays','smList'].forEach(id => el(id).innerHTML = '<div class="sm-empty">이 기간에 스마트스토어 주문이 없어요.</div>');
-    el('smListN').textContent = ''; return;
+    el('smListN').textContent = '0건'; return;
   }
   const group = (key) => {
     const m = new Map();
@@ -2785,7 +2821,7 @@ function deriveRows(){
             channel: classifyChannel(supplier),
             // 판매채널(어드민 예약 내역의 채널명 — 네이버스마트스토어 등), 상태, 예약번호
             salesCh: (col(row,'채널명')||'').toString().trim(), chFee: toNum(col(row,'채널 수수료')), chDeposit: toNum(col(row,'채널 입금금액')),
-            status: (col(row,'진행상태')||'').toString().trim(), bookingNo: (col(row,'놀발 예약번호')||'').toString()};
+            status: (col(row,'진행상태')||'').toString().trim(), bookingNo: (col(row,'놀발 예약번호')||'').toString(), chOrder: (col(row,'채널 주문번호')||'').toString().trim()};
   }).filter(d => d.created); // must have created date to be usable
 }
 function rawGetForDiag(v){ return v==null ? '(빈값/null)' : (typeof v==='string' && v.trim()==='' ? '(빈 문자열)' : String(v)); }
@@ -6756,6 +6792,7 @@ loadData();
 })();
 </script>
 
+<script src="smart/settle.js?v=20261210a"></script>
 <script src="direct/direct.js?v=20261209f"></script>
 <script>
 // 메뉴 묶음: 큰 메뉴(실적·판매 분석·가격·마케팅·제작·점검)를 누르면 그 안의 세부 탭만 보인다. 마지막에 본 탭을 기억.
