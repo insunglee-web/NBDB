@@ -1642,6 +1642,12 @@ html{scroll-padding-top:calc(var(--headH, 68px) + 8px);}
         .sm-msg{font-size:13.5px; margin:10px 0; min-height:18px;}
         .sm-settle .sm-kpis .kpi.sm-warn{border-color:#F0C9A8; background:#FFF8F1;}
         .sm-settle .sm-card{margin:0 0 12px; padding:12px 0 0; border:0;}
+        .sm-req{color:#D62828; font-size:13.5px; line-height:1.8; background:#FFF3F3; border:1px solid #F5C2C2; border-radius:8px; padding:10px 14px; margin:0 0 12px;}
+        .sm-req b{color:#B00000;}
+        .sm-req #smStRange{font-weight:600;}
+        .sm-month{display:flex; align-items:center; gap:10px; margin:0 0 10px; font-size:14px; font-weight:600;}
+        .sm-month .note{font-weight:400; font-size:12.5px; color:var(--sub);}
+        .sm-month input{font:inherit; font-weight:400; padding:6px 10px; border:1px solid var(--line); border-radius:8px;}
       </style>
       <div class="sm-bar">
         <select id="smPeriod" aria-label="기간">
@@ -1664,21 +1670,28 @@ html{scroll-padding-top:calc(var(--headH, 68px) + 8px);}
       </p>
 
       <div class="sm-card sm-settle">
-        <h3>정산 확인 <span class="note">네이버 정산내역 ↔ 어드민 예약</span></h3>
-        <p class="sm-help" style="margin-bottom:10px;">
-          네이버 주문·정산 내역은 API로 받아올 수 없어 <b>직접 올려 주셔야 해요</b>.
-          스마트스토어센터 › 정산관리 › 정산 내역 상세에서 엑셀로 받은 파일(PaySettleDetail.xlsx)을 올리면
-          스마트스토어 주문번호로 어드민 예약과 맞춰 보고, 요약은 아래에 보여 주고 결과 엑셀을 바로 내려받아요.
+        <h3>정산 확인 <span class="note">네이버 구매확정내역 ↔ 어드민 예약</span></h3>
+        <p class="sm-help" style="margin-bottom:8px;">
+          네이버 주문 내역은 API로 받아올 수 없어 <b>직접 올려 주셔야 해요</b>.
+          확인할 달을 고르고 구매확정내역 엑셀을 올리면, <b>옵션정보(U열)의 날짜 = 체크인</b>이 그 달인 주문만 골라 스마트스토어 주문번호로 어드민 예약과 맞춰 보고,
+          요약은 아래에 보여 주고 결과 엑셀을 바로 내려받아요.
         </p>
+        <p class="sm-req">
+          ▶ 스마트스토어센터 <b>판매관리 › 구매확정내역</b>에서 <b>결제일</b>로, <b>지정월 마지막 날 기준 이전 6개월</b>을 검색해서 엑셀로 받아 올려 주세요. <span id="smStRange"></span><br>
+          ▶ 엑셀 받을 때 비밀번호는 <b>항상 1234</b>로 넣어 주세요. (1234 파일은 여기서 바로 풀어서 읽어요)
+        </p>
+        <div class="sm-month"><label for="smStMonth">확인할 달 <span class="note">체크인 기준</span></label><input type="month" id="smStMonth"></div>
         <label class="sm-drop" id="smStDrop">
-          <input type="file" id="smStFile" accept=".xlsx,.xls,.csv">
-          <b>정산내역 파일 올리기</b><span>여기에 끌어다 놓거나 눌러서 고르세요 · 파일은 이 브라우저 안에서만 읽고 서버로 보내지 않아요</span>
+          <input type="file" id="smStFile" accept=".xlsx,.xls">
+          <b>구매확정내역 파일 올리기</b><span>여기에 끌어다 놓거나 눌러서 고르세요 · 파일은 이 브라우저 안에서만 읽고 서버로 보내지 않아요</span>
         </label>
         <p class="sm-msg" id="smStMsg" role="status"></p>
         <div id="smStOut"></div>
         <p class="sm-help" style="margin-top:12px;">
-          <b>대조 기준</b> 네이버 정산기준금액(A) = 어드민 판매가 · 수수료(B+C+D) = 어드민 채널 수수료(2원 이하는 반올림으로 봄) · 일반정산인데 어드민이 취소면 확인 필요 ·
-          체크아웃 전에 정산된 예약은 어드민 「예약 확정」이 맞아요(숙박 전 정산) · 정산 후 취소 등 다른 정산상태는 어드민 반영을 확인하라고 표시해요.
+          <b>대조 기준</b> 네이버 날짜(옵션정보) = 어드민 체크인 · 상품가격+옵션가격 = 어드민 판매가 · 네이버 정산예정금액 = 어드민 채널 입금금액(2원 이하는 반올림으로 봄) ·
+          판매자 부담 할인이 있는데 어드민 입금액이 그만큼 많으면 「판매자 부담 할인 어드민 미반영」 · 네이버는 구매확정인데 어드민이 취소면 확인 필요 ·
+          체크아웃 전 구매확정은 어드민 「예약 확정」이 맞아요(숙박 전 구매확정) ·
+          <b>어드민에만 있음</b> = 어드민의 그 달 체크인 스마트스토어 예약 중 구매확정내역에 없는 것(취소·숙박 전은 정상일 수 있음).
         </p>
       </div>
     </div>
@@ -6792,7 +6805,7 @@ loadData();
 })();
 </script>
 
-<script src="smart/settle.js?v=20261210a"></script>
+<script src="smart/settle.js?v=20261210c"></script>
 <script src="direct/direct.js?v=20261209f"></script>
 <script>
 // 메뉴 묶음: 큰 메뉴(실적·판매 분석·가격·마케팅·제작·점검)를 누르면 그 안의 세부 탭만 보인다. 마지막에 본 탭을 기억.
