@@ -14,7 +14,7 @@
 <link rel="stylesheet" href="detail/short.css?v=20261124a">
 <link rel="stylesheet" href="detail/edit.css?v=20261203e">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@1,500&display=swap" crossorigin="anonymous"><!-- 배너제작 영문 한 줄 -->
-<link rel="stylesheet" href="banner/banner.css?v=20261207e">
+<link rel="stylesheet" href="banner/banner.css?v=20261211a">
 <script src="detail/short.js?v=20261203a"></script>
 <script src="detail/edit.js?v=20261203e"></script>
 <link rel="stylesheet" href="report/report.css?v=20261031b">
@@ -1528,6 +1528,14 @@ html{scroll-padding-top:calc(var(--headH, 68px) + 8px);}
           <div id="bnFields" hidden>
             <h4>② 디자인</h4>
             <select id="bnDesign" aria-label="디자인"><option value="photo">사진형 (공동구매 특가)</option><option value="coupon">쿠폰형 (할인 쿠폰 카드)</option></select>
+            <div data-d="photo">
+              <div class="bn-2">
+                <label class="bn-f">레이아웃<select id="bnStyle"><option value="veil">사진 위 글자</option><option value="split">반반 (색 판 + 사진)</option><option value="frame">액자 (사진 카드)</option><option value="center">가운데 정렬</option><option value="card">떠 있는 카드</option></select></label>
+                <label class="bn-f" data-st="split frame card">색<select id="bnPal"><option value="cream">크림</option><option value="sky">하늘</option><option value="blush">살구</option><option value="forest">숲</option><option value="navy">밤</option></select></label>
+              </div>
+              <button class="btn" id="bnShuffle" type="button" style="margin-top:8px">다른 스타일로 바꾸기</button>
+              <p class="su-hint">새 숙소를 불러올 때마다 지난번과 다른 레이아웃·색으로 시작해요.</p>
+            </div>
             <div data-d="coupon">
               <h4>쿠폰</h4>
               <div class="su-row">
@@ -1554,11 +1562,11 @@ html{scroll-padding-top:calc(var(--headH, 68px) + 8px);}
             <div data-d="photo">
               <h4>④ 배치</h4>
               <div class="bn-2">
-                <label class="bn-f">PC 사진<select id="bnLay"><option value="fade">오른쪽에서 스며들게</option><option value="fill">전체에 꽉 차게</option></select></label>
-                <label class="bn-f">모바일 글자<select id="bnAlign"><option value="left">왼쪽</option><option value="mid">가운데</option></select></label>
+                <label class="bn-f" data-st="veil">PC 사진<select id="bnLay"><option value="fade">오른쪽에서 스며들게</option><option value="fill">전체에 꽉 차게</option></select></label>
+                <label class="bn-f" data-st="veil">모바일 글자<select id="bnAlign"><option value="left">왼쪽</option><option value="mid">가운데</option></select></label>
                 <label class="bn-f">로고<select id="bnLogo"><option value="dark">투명 배경</option><option value="pill">흰 바탕</option><option value="none">없음</option></select></label>
               </div>
-              <label class="su-row bn-f">글자 뒤 어둡기<input type="range" id="bnDim" min="0" max="100" value="60"></label>
+              <label class="su-row bn-f" data-st="veil center card">글자 뒤 어둡기<input type="range" id="bnDim" min="0" max="100" value="60"></label>
             </div>
             <div data-d="coupon">
             <h4>④ 색</h4>
@@ -6769,7 +6777,7 @@ loadData();
 })();
 </script>
 
-<script src="banner/banner.js?v=20261207e"></script>
+<script src="banner/banner.js?v=20261211a"></script>
 <script>
 // 상단 고정: 필터 줄이 화면 위에 붙었는지 보고 얇은 모양(.stuck)으로 바꾼다.
 (() => {

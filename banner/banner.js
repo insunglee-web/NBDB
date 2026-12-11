@@ -7,7 +7,23 @@
   const FILE = { pc: '쿠폰다운로드_PC_1920x400.png', mo: '쿠폰다운로드_모바일_750x600.png' };
   const FIELDS = ['bnWho', 'bnName', 'bnSub', 'bnDate', 'bnOff1', 'bnCond1', 'bnOff2', 'bnCond2', 'bnGo', 'bnEn', 'bnHead', 'bnBadge'];
   // 선택·슬라이더와 기본값
-  const OPTS = { bnDesign: 'photo', bnLogo: 'dark', bnLay: 'fade', bnAlign: 'left', bnDim: '60' };
+  const OPTS = { bnDesign: 'photo', bnStyle: 'veil', bnPal: 'cream', bnLogo: 'dark', bnLay: 'fade', bnAlign: 'left', bnDim: '60' };
+  // 사진형 레이아웃·색 — 새 숙소마다 돌려 가며 시작해 배너가 매번 같아 보이지 않게 한다
+  const STYLES = { veil: '사진 위 글자', split: '반반', frame: '액자', center: '가운데 정렬', card: '떠 있는 카드' };
+  const PALS = {
+    cream: { n: '크림', bg: '#F5ECDD', ink: '#2A2118', en: '#A0703F', em: '#D2452B', bdbg: '#2A2118', bdink: '#fff', light: 1 },
+    sky: { n: '하늘', bg: '#DDEBF6', ink: '#11304F', en: '#3F6E9A', em: '#1E5FD0', bdbg: '#1E5FD0', bdink: '#fff', light: 1 },
+    blush: { n: '살구', bg: '#F8DED2', ink: '#3B1D14', en: '#B05A3C', em: '#C8372D', bdbg: '#C8372D', bdink: '#fff', light: 1 },
+    forest: { n: '숲', bg: '#1E4636', ink: '#fff', en: '#E6D3A3', em: '#FFD466', bdbg: '#FFD466', bdink: '#1E4636' },
+    navy: { n: '밤', bg: '#17233F', ink: '#fff', en: '#C7D2EE', em: '#FFC24D', bdbg: 'linear-gradient(90deg,#FF4F4F,#FF1468)', bdink: '#fff' },
+  };
+  const ST = Object.keys(STYLES), PK_ = Object.keys(PALS);
+  const style = () => $('bnStyle').value, pal = () => PALS[$('bnPal').value] || PALS.cream;
+  const usesPal = () => ['split', 'frame', 'card'].includes(style());
+  function nextCombo() { // 지난번 다음 조합 (5×5 를 고르게 돈다)
+    let n = 0; try { n = +localStorage.getItem('nbdb-banner-rot') || 0; localStorage.setItem('nbdb-banner-rot', n + 1); } catch (e) {}
+    return { bnStyle: ST[n % ST.length], bnPal: PK_[(n * 2 + Math.floor(n / ST.length)) % PK_.length] };
+  }
   const CV = { pc: 'bnImgPc', mo: 'bnImgMo' }, ZM = { pc: 'bnZoomPc', mo: 'bnZoomMo' };
   const isPhoto = () => $('bnDesign').value === 'photo';
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -99,10 +115,12 @@
     // **강조** 가 있으면 그 부분, 없으면 첫 단어를 노랗게
     const head = (s) => (/\*\*.+?\*\*/.test(s) ? flat(s).replace(/\*\*(.+?)\*\*/g, '<em>$1</em>') : flat(s).replace(/^(\S+)(?=\s)/, '<em>$1</em>'));
     const who = val('bnWho'), badge = $('bnBadge').value.trim() || !who ? val('bnBadge') : `${who} × 놀이의발견`;
-    const date = $('bnDateOn').checked ? val('bnDate') : '', lg = $('bnLogo').value;
+    const date = $('bnDateOn').checked ? val('bnDate') : '', lg = $('bnLogo').value, st = style(), P = pal();
     const ft = (badge ? `<span class="bp-bd">${esc(badge)}</span>` : '') + (date ? `<span class="bp-dt">${esc(date)}</span>` : '');
-    return `<div class="bn bp bn-${kind}${kind === 'mo' && $('bnAlign').value === 'mid' ? ' mid' : ''}">
-      <div class="bn-tx">${lg === 'none' ? '' : `<img class="bp-lg${lg === 'pill' ? ' pill' : ''}" src="banner/${lg === 'pill' ? 'logo' : 'logo-dark'}.png" alt="">`}
+    const vars = usesPal() ? ` style="--ink:${P.ink};--en:${P.en};--em:${P.em};--bdbg:${P.bdbg};--bdink:${P.bdink}"` : '';
+    const logo = lg === 'pill' || (usesPal() && P.light) ? 'logo' : 'logo-dark';
+    return `<div class="bn bp st-${st}${usesPal() ? ' flat' : ''} bn-${kind}${kind === 'mo' && st === 'veil' && $('bnAlign').value === 'mid' ? ' mid' : ''}"${vars}>
+      <div class="bn-tx">${lg === 'none' ? '' : `<img class="bp-lg${lg === 'pill' ? ' pill' : ''}" src="banner/${logo}.png" alt="">`}
         ${line('bnEn', 'bp-en', flat)}${line('bnName', 'bp-nm', flat)}${line('bnHead', 'bp-hd', head)}
         ${ft ? `<div class="bp-ft" data-fit data-l="알약 문구·기간">${ft}</div>` : ''}</div>
     </div>`;
@@ -173,17 +191,19 @@
   // 쿠폰형: 사진 칸을 항상 꽉 채운다.
   function place(kind, v) {
     const [W, H] = SIZE[kind], pc = kind === 'pc', ph = isPhoto(), iw = img.naturalWidth, ih = img.naturalHeight;
-    const box = ph ? (pc && $('bnLay').value === 'fade' ? [760, 0, 1160, 400] : [0, 0, W, H]) : pc ? [1040, 0, 880, 400] : [0, 0, 750, 236];
+    const veil = ph && style() === 'veil';
+    const box = !ph ? (pc ? [1040, 0, 880, 400] : [0, 0, 750, 236]) : veil ? (pc && $('bnLay').value === 'fade' ? [760, 0, 1160, 400] : [0, 0, W, H])
+      : ({ split: pc ? [820, 0, 1100, 400] : [0, 0, 750, 280], frame: pc ? [960, 40, 620, 320] : [40, 32, 670, 250] }[style()] || [0, 0, W, H]);
     const base = Math.max(box[2] / iw, box[3] / ih); // 100% = 칸을 꽉 채우는 크기
-    const least = !ph ? base : pc ? H / ih : W / iw;
+    const least = !veil ? base : pc ? H / ih : W / iw;
     const min = Math.ceil((least / base) * 100 - 1e-6);
     const z = Math.min(300, Math.max(min, v ? v.z : 100)), k = Math.max(least, (base * z) / 100), dw = iw * k, dh = ih * k;
     const ax = box[0] + box[2] / 2, ay = box[1] + box[3] / 2; // 확대·축소 기준점 = 칸 가운데
     let x = ax - (v ? v.fx : 0.5) * dw, y = ay - (v ? v.fy : 0.5) * dh;
     const lim = (n, a, b) => Math.min(Math.max(a, b), Math.max(Math.min(a, b), n));
     const r = box[0] + box[2] - dw, b = box[1] + box[3] - dh;
-    x = lim(x, r, ph && pc ? Math.max(1100, r) : box[0]);
-    y = lim(y, b, ph && !pc ? Math.max(260, b) : box[1]);
+    x = lim(x, r, veil && pc ? Math.max(1100, r) : box[0]);
+    y = lim(y, b, veil && !pc ? Math.max(260, b) : box[1]);
     return { x, y, dw, dh, k, z, min, box, v: { z, fx: (ax - x) / dw, fy: (ay - y) / dh } };
   }
 
@@ -209,7 +229,8 @@
       const p = place(kind, view[kind]);
       if (view[kind]) view[kind] = p.v;
       const s = $(ZM[kind]); s.min = p.min; s.value = p.z; s.nextElementSibling.textContent = Math.round(p.z) + '%';
-      if (isPhoto()) {
+      if (isPhoto() && style() !== 'veil') paintStyle(g, kind, p);
+      else if (isPhoto()) {
         const rgb = shade(kind, p), dim = +$('bnDim').value / 100;
         g.fillStyle = `rgb(${rgb})`; g.fillRect(0, 0, W, H);
         g.drawImage(img, p.x, p.y, p.dw, p.dh);
@@ -234,8 +255,37 @@
         g.save(); g.beginPath(); g.rect(...p.box); g.clip(); g.drawImage(img, p.x, p.y, p.dw, p.dh); g.restore();
       }
       L.up = p.k;
-    } else L.up = 0;
+    } else { L.up = 0; if (usesPal() && isPhoto()) { g.fillStyle = pal().bg; g.fillRect(0, 0, W, H); } }
     g.drawImage(L.c, 0, 0, W, H);
+  }
+  // 사진 위 글자 외의 레이아웃: 색 판·사진 카드·가운데 테두리·떠 있는 카드
+  function paintStyle(g, kind, p) {
+    const [W, H] = SIZE[kind], pc = kind === 'pc', P = pal(), dim = +$('bnDim').value / 100, st = style();
+    const photo = (clip) => { g.save(); g.beginPath(); clip(); g.clip(); g.drawImage(img, p.x, p.y, p.dw, p.dh); g.restore(); };
+    const shadow = (fn) => { g.save(); g.shadowColor = 'rgba(0,0,0,.22)'; g.shadowBlur = 30; g.shadowOffsetY = 10; fn(); g.restore(); };
+    if (st === 'split') {
+      g.fillStyle = P.bg; g.fillRect(0, 0, W, H);
+      photo(() => { if (pc) { g.moveTo(900, 0); g.lineTo(W, 0); g.lineTo(W, H); g.lineTo(820, H); } else { g.moveTo(0, 0); g.lineTo(W, 0); g.lineTo(W, 250); g.lineTo(0, 280); } g.closePath(); });
+    } else if (st === 'frame') {
+      g.fillStyle = P.bg; g.fillRect(0, 0, W, H);
+      const [x, y, w, h] = p.box, r = 24;
+      g.fillStyle = P.em; g.globalAlpha = 0.9; g.beginPath(); g.roundRect(x + 16, y + 16, w, h, r); g.fill(); g.globalAlpha = 1;
+      shadow(() => { g.fillStyle = P.bg; g.beginPath(); g.roundRect(x, y, w, h, r); g.fill(); });
+      photo(() => g.roundRect(x, y, w, h, r));
+    } else if (st === 'center') {
+      g.drawImage(img, p.x, p.y, p.dw, p.dh);
+      g.fillStyle = `rgba(10,14,24,${(0.22 + 0.45 * dim).toFixed(3)})`; g.fillRect(0, 0, W, H);
+      const v = g.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.2, W / 2, H / 2, Math.max(W, H) * 0.6);
+      v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, `rgba(0,0,0,${(0.2 + 0.3 * dim).toFixed(3)})`); g.fillStyle = v; g.fillRect(0, 0, W, H);
+      g.strokeStyle = 'rgba(255,255,255,.75)'; g.lineWidth = 2;
+      pc ? g.strokeRect(330, 30, 1260, 340) : g.strokeRect(24, 24, W - 48, H - 48);
+    } else { // card
+      g.drawImage(img, p.x, p.y, p.dw, p.dh);
+      if (dim) { g.fillStyle = `rgba(0,0,0,${(0.25 * dim).toFixed(3)})`; g.fillRect(0, 0, W, H); }
+      const c = pc ? [320, 44, 660, 312] : [28, 278, 694, 294];
+      shadow(() => { g.fillStyle = P.bg; g.globalAlpha = 0.96; g.beginPath(); g.roundRect(...c, 22); g.fill(); });
+      g.fillStyle = P.em; g.beginPath(); g.roundRect(c[0], c[1] + 30, 8, c[3] - 60, 4); g.fill();
+    }
   }
   function notes() {
     const over = [...new Set([...layer.pc.over, ...layer.mo.over])], w = [];
@@ -309,7 +359,8 @@
   }
   function apply(v) {
     FIELDS.forEach((f) => { $(f).value = (v && v[f]) || ''; });
-    Object.keys(OPTS).forEach((f) => { $(f).value = (v && v[f]) || OPTS[f]; });
+    const combo = v && v.bnStyle ? null : nextCombo(); // 처음(또는 예전에 저장한) 숙소는 지난번과 다른 조합으로
+    Object.keys(OPTS).forEach((f) => { $(f).value = (v && v[f]) || (combo && combo[f]) || OPTS[f]; });
     $('bnDateOn').checked = !!(v && v.dateOn);
     which();
     color = (v && v.color) || 'green';
@@ -321,7 +372,10 @@
   }
 
   // 디자인에 맞는 입력칸만 보이기
-  function which() { document.querySelectorAll('#sec-banner [data-d]').forEach((e) => { e.hidden = e.dataset.d !== $('bnDesign').value; }); }
+  function which() {
+    document.querySelectorAll('#sec-banner [data-d]').forEach((e) => { e.hidden = e.dataset.d !== $('bnDesign').value; });
+    document.querySelectorAll('#sec-banner [data-st]').forEach((e) => { e.hidden = !e.dataset.st.split(' ').includes(style()); });
+  }
 
   // 처음 고를 사진: 앞쪽 12장 중 크기가 충분한 첫 가로 사진 (세로 포스터·작은 사진은 넓은 배너에서 잘리고 흐려진다)
   async function bestPhoto(list) {
@@ -414,6 +468,13 @@
   $('bnPk').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); load(); } });
   // 디자인·PC 사진 배치가 바뀌면 사진 칸이 달라지므로 위치를 처음으로
   $('bnDesign').addEventListener('input', home);
+  $('bnStyle').addEventListener('input', () => { home(); which(); });
+  $('bnShuffle').addEventListener('click', () => {
+    if (!cur) return;
+    let s, c; do { s = ST[Math.floor(Math.random() * ST.length)]; c = PK_[Math.floor(Math.random() * PK_.length)]; } while (s === style() && (c === $('bnPal').value || !['split', 'frame', 'card'].includes(s)));
+    $('bnStyle').value = s; $('bnPal').value = c; home(); which(); changed();
+    msg('bnMsg2', `${STYLES[s]}${['split', 'frame', 'card'].includes(s) ? ' · ' + PALS[c].n : ''} 스타일로 바꿨어요.`);
+  });
   $('bnLay').addEventListener('input', () => { view.pc = null; });
   [...FIELDS, ...Object.keys(OPTS), 'bnDateOn'].forEach((f) => $(f).addEventListener('input', changed));
   $('bnDesign').addEventListener('input', which);
