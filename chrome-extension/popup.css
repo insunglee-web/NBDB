@@ -23,6 +23,8 @@ section { margin-top: 14px; }
 fieldset { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 0; padding: 0; border: 0; }
 button { height: 40px; padding: 0 14px; border: 1px solid #9aa6b5; border-radius: 8px; background: #fff; color: inherit; font: inherit; cursor: pointer; }
 #again { margin-top: 10px; }
+#draft { padding: 10px 12px; border: 1px solid #dde3ea; border-radius: 8px; }
+#draft button { height: 34px; margin: 8px 4px 0 0; }
 #auto, #save { width: 100%; margin-top: 14px; }
 #auto { border-color: #0b6f65; background: #0b6f65; color: #fff; font-weight: 600; }
 #save { margin-top: 8px; }

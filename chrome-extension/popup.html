@@ -8,6 +8,11 @@
 <body>
   <h1>네스스 가격 저장</h1>
   <p id="msg" role="status">페이지를 읽는 중…</p>
+  <section id="draft" hidden>
+    <p id="draftMsg"></p>
+    <button type="button" id="draftSave">지금까지 읽은 값 저장</button>
+    <button type="button" id="draftDrop">지우기</button>
+  </section>
   <button type="button" id="again" hidden>다시 읽기</button>
   <main id="main" hidden>
     <section>
@@ -33,7 +38,7 @@
       </fieldset>
       <p class="note">「없음」을 고른 상품만 빨강·초록 비교에 들어가요.</p>
     </section>
-    <button type="button" id="auto">전체 날짜 자동 수집</button>
+    <button type="button" id="auto">전체 날짜 한 번에 수집</button>
     <button type="button" id="save">지금 화면만 저장</button>
   </main>
   <p id="done" hidden><a href="https://insunglee-web.github.io/NBDB/" target="_blank" rel="noopener">대시보드 열기</a></p>

@@ -1,10 +1,10 @@
 {
   "manifest_version": 3,
   "name": "네스스 가격 저장",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "보고 있는 스마트스토어 상품 페이지의 날짜·객실 가격을 숙박사업실 대시보드 「네스스 가격비교」에 저장합니다.",
   "minimum_chrome_version": "111",
-  "permissions": ["activeTab", "scripting"],
+  "permissions": ["activeTab", "scripting", "storage"],
   "host_permissions": ["https://price-scraper-iota.vercel.app/*"],
   "action": {
     "default_title": "이 상품 가격을 대시보드에 저장",

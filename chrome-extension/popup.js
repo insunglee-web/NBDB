@@ -104,5 +104,19 @@
     $('save').disabled = true; say('저장하는 중…');
     try { const j = await call('nss', { action: 'put', stay: String(fac.id), set }); localStorage.setItem('fac:' + page.no, String(fac.id)); $('main').hidden = true; $('done').hidden = false; $('again').hidden = false; say(`${fac.name}에 가격 ${page.offers.length}개를 저장했어요 (${j.at}).`, 'ok'); } catch (e) { say('저장하지 못했어요. ' + e.message, 'err'); $('save').disabled = false; }
   });
+  // 중간에 끊겨 저장하지 못한 자동 수집 (로그인 화면으로 넘어간 경우에도 보임)
+  async function draft() {
+    const { draft: d } = await chrome.storage.local.get('draft'); if (!d) return;
+    const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+    let on = false; try { on = (await chrome.scripting.executeScript({ target: { tabId: tab.id }, func: () => !!(window.NSS_AUTO && window.NSS_AUTO.busy()) }))[0].result; } catch (e) { /* 로그인 화면 등 읽을 수 없는 탭 */ } if (on) return;
+    const o = d.body.items[0].o; $('draft').hidden = false;
+    $('draftMsg').textContent = `저장하지 않은 수집이 있어요: ${d.facility}, 날짜 ${new Set(o.map((x) => x[0])).size}개, 가격 ${o.length}개 (${o[o.length - 1][6]})`;
+    $('draftDrop').onclick = async () => { await chrome.storage.local.remove('draft'); $('draft').hidden = true; };
+    $('draftSave').onclick = async () => {
+      $('draftSave').disabled = true;
+      try { const j = await call('nss', d.body); await chrome.storage.local.remove('draft'); if (d.ad) await call('nss', { action: 'put', stay: d.body.stay, set: [{ t: 'ad', id: d.no, v: d.ad }] }).catch(() => {}); $('draftMsg').textContent = `${d.facility}에 가격 ${j.saved}개를 저장했어요.`; $('draftSave').hidden = $('draftDrop').hidden = true; } catch (e) { $('draftMsg').textContent = '저장하지 못했어요. ' + e.message; $('draftSave').disabled = false; }
+    };
+  }
+  draft().catch(() => {});
   read().catch(() => stop('페이지를 읽지 못했어요.'));
 })();
