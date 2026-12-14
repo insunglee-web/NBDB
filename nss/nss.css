@@ -1,30 +1,25 @@
 /* 22 네스스 가격비교 */
-#nssStays{display:grid; grid-template-columns:repeat(auto-fill,minmax(176px,1fr)); gap:8px; margin-bottom:20px;}
-#nssStays button{padding:10px 12px; border:1px solid var(--line); border-radius:8px; background:var(--panel); color:var(--text); font:inherit; text-align:left; cursor:pointer;}
-#nssStays b{display:block; font-size:13.5px; font-weight:600; line-height:1.4;} #nssStays small{font-size:12px; color:var(--sub);}
-#nssStays button:hover{border-color:var(--teal);} #nssStays button[aria-pressed=true]{border-color:var(--teal); box-shadow:inset 0 0 0 1px var(--teal); background:#F2FAF8;}
-#sec-nss button:focus-visible,#sec-nss summary:focus-visible,#sec-nss select:focus-visible{outline:2px solid var(--teal); outline-offset:2px;}
-#sec-nss .card{margin-bottom:14px;} #nssCmp{scroll-margin-top:190px;}
-#sec-nss h3{font-size:17px; margin:0 0 12px;} #sec-nss h4{font-size:14px; margin:0 0 8px;}
-.nss-days{display:flex; flex-wrap:wrap; gap:6px; margin-bottom:14px;}
-.nss-days button{padding:7px 11px; border:1px solid var(--line); border-radius:6px; background:var(--panel); color:var(--text); font:inherit; font-size:13px; cursor:pointer;}
-.nss-days button[aria-pressed=true]{background:var(--teal); border-color:var(--teal); color:#fff; font-weight:600;}
-.nss-sum{font-size:15px; margin:0 0 10px;} .nss-win{color:#0B6F65;} .nss-lose{color:#B23A2E;} .nss-need{color:#8A5606; font-weight:600;} .nss-na{color:var(--sub);}
-.nss-empty{font-size:14px; color:var(--sub); margin:0; line-height:1.6;}
-.nss-sc{overflow-x:auto; border:1px solid var(--line); border-radius:8px;}
-.nss-o{border-collapse:collapse; width:100%; font-size:14px; font-variant-numeric:tabular-nums;}
-.nss-o th,.nss-o td{padding:10px 14px; border-bottom:1px solid var(--line); text-align:left; vertical-align:top; text-transform:none; letter-spacing:0;}
-.nss-o tbody tr:last-child>*{border-bottom:0;} .nss-o thead th{background:var(--panel-2); color:var(--sub); font-size:13px; font-weight:600; white-space:nowrap;}
-.nss-o tbody th{font-weight:600; color:var(--text); background:none; min-width:130px;} .nss-o .r{text-align:right; white-space:nowrap;}
-.nss-o small{display:block; font-size:12px; font-weight:400; color:var(--sub); margin-top:2px;}
-.nss-o td.nss-me{background:#F2FAF8;} .nss-o td.nss-cheap{background:#FDF0EE; font-weight:600;} .nss-o td.nss-cheap small{color:#B23A2E; font-weight:600;}
-#sec-nss details{margin-top:14px;} #sec-nss #nssIn{margin-top:0;} #sec-nss summary{cursor:pointer; font-size:14px; font-weight:600;} #sec-nss details select{margin:10px 0;}
-#sec-nss select{padding:8px 10px; border:1px solid var(--line); border-radius:6px; background:var(--panel); color:var(--text); font:inherit; font-size:13px; max-width:100%;}
-.nss-lk{display:flex; flex-wrap:wrap; gap:8px 16px; align-items:center; justify-content:space-between; padding:10px 0; border-bottom:1px solid var(--line); font-size:13.5px;} .nss-lk small{display:block; font-size:12px; color:var(--sub); margin-top:2px;} #sec-nss .nss-lk select{margin:0;}
-#nssStores ul{list-style:none; margin:0; padding:0;} #nssStores li{display:grid; grid-template-columns:110px 1fr auto; gap:6px 14px; align-items:start; padding:10px 0; border-bottom:1px solid var(--line); font-size:13.5px;}
-#nssStores a{color:var(--teal);} #nssStores small{display:block; font-size:12px; color:var(--sub); margin-top:2px;} #nssStores p{font-size:13px; color:var(--sub); margin:10px 0 0; line-height:1.6;}
-.nss-ad{font-size:12.5px; color:var(--sub); white-space:nowrap;} .nss-ad button,#nssSeen button{margin-left:4px; padding:4px 9px; border:1px solid var(--line); border-radius:6px; background:var(--panel); color:var(--text); font:inherit; font-size:12px; cursor:pointer;} .nss-ad button[aria-pressed=true]{border-color:var(--teal); color:#0B6F65; font-weight:600;}
-#nssIn ol{margin:12px 0; padding-left:20px; font-size:13.5px; line-height:1.8;} #nssIn ol a{color:var(--teal); font-weight:600;}
-#nssPaste{width:100%; padding:14px; border:1.5px dashed #9AA6B5; border-radius:8px; background:var(--panel-2); color:var(--text); font:inherit; font-size:14px; resize:none;} #nssPaste:focus{outline:2px solid var(--teal); outline-offset:1px;}
-.nss-act{display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-top:10px;} #nssSeen{font-size:13px; color:var(--sub); margin:8px 0 0;}
-@media(max-width:640px){#nssStays{grid-template-columns:1fr 1fr;} #nssStores li{grid-template-columns:1fr;} .nss-ad{white-space:normal;} .nss-o th,.nss-o td{padding:9px 10px;} .nss-o tbody th{min-width:104px;}}
+.nss-top{display:flex; flex-wrap:wrap; gap:12px 20px; align-items:center; margin-bottom:12px;}
+.nss-find{position:relative; flex:1 1 280px; max-width:420px;}
+#nssQ{width:100%; height:44px; padding:0 14px; border:1px solid #9AA6B5; border-radius:8px; background:var(--panel); color:var(--text); font:inherit; font-size:15px; font-weight:600;}
+#nssQ:focus{outline:2px solid var(--teal); outline-offset:1px;}
+#nssHits{position:absolute; z-index:30; top:48px; left:0; right:0; max-height:340px; overflow:auto; margin:0; padding:4px; list-style:none; background:var(--panel); border:1px solid var(--line); border-radius:8px; box-shadow:0 8px 24px rgba(20,30,50,.14);}
+#nssHits li{display:flex; justify-content:space-between; gap:10px; padding:10px; border-radius:6px; font-size:14px; cursor:pointer;} #nssHits li.no{color:var(--sub); cursor:default;} #nssHits small{font-size:12px; color:#0B6F65; white-space:nowrap;}
+#nssHits li[data-i]:hover,#nssHits li[aria-selected=true]{background:#EAF6F3;}
+#nssMonths{display:flex; flex-wrap:wrap; gap:6px; align-items:center;} #nssYm{min-width:108px; text-align:center; font-size:16px; font-weight:700; font-variant-numeric:tabular-nums;}
+#nssMonths button,#nssSum button{height:38px; padding:0 12px; border:1px solid var(--line); border-radius:8px; background:var(--panel); color:var(--text); font:inherit; font-size:14px; cursor:pointer;} #nssMonths button:disabled{opacity:.35; cursor:default;}
+#nssMonths button[aria-pressed=true]{background:var(--teal); border-color:var(--teal); color:#fff; font-weight:600;} #nssSum button{height:32px; margin-left:6px; font-size:13px;}
+#sec-nss button:focus-visible{outline:2px solid var(--teal); outline-offset:2px;}
+#nssSum{font-size:14px; margin:0 0 10px; min-height:20px;} .nss-win{color:#0B6F65;} .nss-lose{color:#B23A2E;} .nss-empty{padding:28px 0; color:var(--sub); font-size:14px;}
+.nss-sc{overflow-x:auto; border:1px solid var(--line); border-radius:10px; background:var(--panel);}
+#nssTable table{border-collapse:separate; border-spacing:0; font-size:13px; font-variant-numeric:tabular-nums;}
+#nssTable th,#nssTable td{padding:8px 9px; border-bottom:1px solid var(--line); text-align:right; white-space:nowrap; text-transform:none; letter-spacing:0; color:var(--text); background:var(--panel);}
+#nssTable tr>th:first-child{position:sticky; left:0; z-index:2; width:200px; min-width:200px; max-width:200px; text-align:left; white-space:normal; border-right:1px solid var(--line); font-weight:500;}
+#nssTable .hd th+th,#nssTable td{min-width:66px;} #nssTable .hd th{background:var(--panel-2); font-size:12.5px; font-weight:600; vertical-align:middle;} #nssTable .hd th:first-child{font-size:14px; font-weight:700;} #nssTable small{display:block; font-size:11.5px; font-weight:400; color:var(--sub);}
+#nssTable .sun,#nssTable .sun small{color:#B23A2E;} #nssTable .sat,#nssTable .sat small{color:#2C4FA8;}
+#nssTable .me th,#nssTable .me td{font-weight:600;} #nssTable td.na{color:#7A8594; font-weight:400; font-size:12px;} #nssTable td[colspan]{text-align:left;}
+#nssTable td.best{background:#DDF2ED; color:#0B5F56;} #nssTable td.cheap{background:#FBE3DF; color:#9E2F24; font-weight:700;}
+#nssTable tbody+tbody .hd>*{border-top:6px solid var(--bg,#F3F5F8);} #nssAll{margin-top:12px;}
+.nss-key{display:flex; flex-wrap:wrap; gap:14px; font-size:12.5px; color:var(--sub); margin:0 0 10px;} .nss-key i{display:inline-block; width:12px; height:12px; border-radius:3px; margin-right:5px; vertical-align:-1px;}
+#nssFoot{margin-top:12px; font-size:12.5px; color:var(--sub); line-height:1.7;} #nssFoot p{margin:0;} #nssFoot a{color:var(--teal);}
+@media(max-width:640px){#nssTable tr>th:first-child{width:120px; min-width:120px; max-width:120px;} .nss-find{max-width:none;}}

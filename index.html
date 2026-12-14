@@ -14,7 +14,7 @@
 <link rel="stylesheet" href="detail/short.css?v=20261124a">
 <link rel="stylesheet" href="detail/edit.css?v=20261203e">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@1,500&display=swap" crossorigin="anonymous"><!-- 배너제작 영문 한 줄 -->
-<link rel="stylesheet" href="nss/nss.css?v=20261214f">
+<link rel="stylesheet" href="nss/nss.css?v=20261214g">
 <link rel="stylesheet" href="banner/banner.css?v=20261214b">
 <script src="kpi/forecast.js?v=20261214a"></script>
 <script src="detail/short.js?v=20261203a"></script>
@@ -1202,23 +1202,21 @@ html{scroll-padding-top:calc(var(--headH, 68px) + 8px);}
     <!-- 네스스 가격비교 (엔진: nss/nss.js) -->
     <div class="section" id="sec-nss">
       <div class="section-title"><span class="num">22</span>네스스 가격비교 (네이버 스마트스토어)</div>
-      <div class="footnote" style="margin-bottom:14px;">같은 날짜·객실·패키지끼리 비교한 1박 판매가예요. 쿠폰과 적립은 뺀 금액입니다.</div>
-      <div id="nssStays" role="group" aria-label="숙소"></div>
-      <div class="card" id="nssCmp"></div>
-      <div class="card"><h4>스토어별 조사 현황</h4><div id="nssStores"></div></div>
-      <details class="card" id="nssIn">
-        <summary>가격 넣기</summary>
-        <ol>
-          <li><a id="nssSearch" target="_blank" rel="noopener noreferrer" href="https://search.shopping.naver.com/">네이버 가격비교</a>에서 <b id="nssPickName"></b> 상품을 찾아 지정 스토어의 상품 페이지를 엽니다.</li>
-          <li>옵션에서 날짜를 고르고 객실 목록을 펼칩니다. 날짜만 있는 상품은 날짜 목록을 펼칩니다.</li>
-          <li>Ctrl+A, Ctrl+C로 복사해 아래 칸에 Ctrl+V로 붙여넣습니다. 가격비교 화면도 붙여넣을 수 있어요.</li>
-        </ol>
-        <textarea id="nssPaste" rows="2" aria-label="복사한 화면 붙여넣기" placeholder="여기를 누르고 Ctrl+V"></textarea>
-        <p class="su-msg" id="nssMsg" role="status"></p>
-        <p id="nssSeen"></p>
-        <div class="nss-act"><button class="btn" id="nssLoad" type="button">놀발 요금 새로고침</button><button class="btn" id="nssClear" type="button">이 숙소 내용 지우기</button></div>
-        <p class="su-hint">저장한 가격은 이 대시보드를 여는 모두에게 보여요.</p>
-      </details>
+      <div class="nss-top">
+        <div class="nss-find">
+          <input type="text" id="nssQ" role="combobox" aria-expanded="false" aria-controls="nssHits" aria-autocomplete="list" aria-label="시설명 검색" placeholder="시설명 검색" autocomplete="off">
+          <ul id="nssHits" role="listbox" aria-label="시설" hidden></ul>
+        </div>
+        <div id="nssMonths">
+          <button type="button" id="nssPrev" aria-label="이전 달">◀</button><span id="nssYm" aria-live="polite"></span><button type="button" id="nssNext" aria-label="다음 달로 넘기기">▶</button>
+          <button type="button" data-ym="0">이번 달</button><button type="button" data-ym="1">다음 달</button>
+        </div>
+      </div>
+      <p class="su-msg" id="nssMsg" role="status"></p>
+      <p id="nssSum"></p>
+      <p class="nss-key"><span><i style="background:#FBE3DF"></i>놀발보다 싼 스토어</span><span><i style="background:#DDF2ED"></i>놀발이 가장 쌈</span><span>1박 판매가(원), 쿠폰·적립 제외</span></p>
+      <div id="nssTable"></div>
+      <div id="nssFoot"></div>
     </div>
 
     <!-- LOWEST PRICE PRODUCT -->
@@ -6888,7 +6886,7 @@ loadData();
 })();
 </script>
 
-<script src="nss/nss.js?v=20261214f"></script>
+<script src="nss/nss.js?v=20261214g"></script>
 <script src="smart/settle.js?v=20261210c"></script>
 <script src="direct/direct.js?v=20261209f"></script>
 <script>
