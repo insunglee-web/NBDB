@@ -34,8 +34,8 @@
       else if (t === 'ad') ads[id] = v; else if (t === 'link') links[`${id0}|${id}`] = v;
       else if (t === 'comp' && v.ad) ads[`${v.store}|${norm(v.name)}`] = v.ad;
     }
-    const seen = new Map(), dk = (o) => [o.stay, o.no, o.date].join('\t'); // 자동 수집은 그 날짜의 옵션을 모두 읽으므로, 전에 있다 사라진 옵션은 보이지 않게
-    for (const o of last.values()) if (o.method === 'local_playwright' && o.basis === '옵션가' && o.at > (seen.get(dk(o)) || '')) seen.set(dk(o), o.at);
+    const seen = new Map(), dk = (o) => [o.stay, o.no, o.date].join('\t'); // 자동 수집과 확장프로그램은 그 날짜의 옵션을 모두 읽으므로, 전에 있다 사라진 옵션은 보이지 않게
+    for (const o of last.values()) if ((o.method === 'local_playwright' || o.method === 'extension') && o.basis === '옵션가' && o.at > (seen.get(dk(o)) || '')) seen.set(dk(o), o.at);
     offers = [...last.values()].filter((o) => o.basis !== '옵션가' || o.at >= (seen.get(dk(o)) || '')); got = Date.now(); err = '';
   }
   const adOf = (o) => ads[o.no] || ads[`${(STORES.find(([n]) => n === o.store) || [])[1]}|${norm(o.name)}`] || '';

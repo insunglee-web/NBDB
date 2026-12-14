@@ -14,7 +14,7 @@ section { margin-top: 14px; }
 .note { margin-top: 5px; font-size: 12.5px; color: #5b6675; }
 .note.need { color: #8a5606; }
 #fac { width: 100%; height: 38px; padding: 0 10px; border: 1px solid #9aa6b5; border-radius: 8px; font: inherit; }
-#rooms { max-height: 150px; overflow: auto; border: 1px solid #dde3ea; border-radius: 8px; }
+#rooms { max-height: 110px; overflow: auto; border: 1px solid #dde3ea; border-radius: 8px; }
 #rooms div { display: flex; justify-content: space-between; gap: 10px; padding: 7px 10px; border-bottom: 1px solid #eaeef2; }
 #rooms div:last-child { border-bottom: 0; }
 #rooms span:last-child { flex: none; text-align: right; }
@@ -23,8 +23,10 @@ section { margin-top: 14px; }
 fieldset { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 0; padding: 0; border: 0; }
 button { height: 40px; padding: 0 14px; border: 1px solid #9aa6b5; border-radius: 8px; background: #fff; color: inherit; font: inherit; cursor: pointer; }
 #again { margin-top: 10px; }
-#save { width: 100%; margin-top: 16px; border-color: #0b6f65; background: #0b6f65; color: #fff; font-weight: 600; }
-#save:disabled { opacity: .5; cursor: default; }
+#auto, #save { width: 100%; margin-top: 14px; }
+#auto { border-color: #0b6f65; background: #0b6f65; color: #fff; font-weight: 600; }
+#save { margin-top: 8px; }
+#auto:disabled, #save:disabled { opacity: .5; cursor: default; }
 :focus-visible { outline: 2px solid #0b6f65; outline-offset: 2px; }
 #done { margin-top: 10px; }
 a { color: #0b6f65; }

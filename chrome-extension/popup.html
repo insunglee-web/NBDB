@@ -20,8 +20,8 @@
       <datalist id="facs"></datalist>
       <p id="facNote" class="note"></p>
     </section>
-    <section>
-      <h2>객실 <span id="matchNote"></span></h2>
+    <section id="roomBox">
+      <h2>지금 화면의 객실 <span id="matchNote"></span></h2>
       <div id="rooms"></div>
     </section>
     <section>
@@ -33,7 +33,8 @@
       </fieldset>
       <p class="note">「없음」을 고른 상품만 빨강·초록 비교에 들어가요.</p>
     </section>
-    <button type="button" id="save">대시보드에 저장</button>
+    <button type="button" id="auto">전체 날짜 자동 수집</button>
+    <button type="button" id="save">지금 화면만 저장</button>
   </main>
   <p id="done" hidden><a href="https://insunglee-web.github.io/NBDB/" target="_blank" rel="noopener">대시보드 열기</a></p>
   <script src="lib/match.js"></script>
