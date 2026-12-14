@@ -14,6 +14,7 @@
 <link rel="stylesheet" href="detail/short.css?v=20261124a">
 <link rel="stylesheet" href="detail/edit.css?v=20261203e">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@1,500&display=swap" crossorigin="anonymous"><!-- 배너제작 영문 한 줄 -->
+<link rel="stylesheet" href="nss/nss.css?v=20261214a">
 <link rel="stylesheet" href="banner/banner.css?v=20261214a">
 <script src="detail/short.js?v=20261203a"></script>
 <script src="detail/edit.js?v=20261203e"></script>
@@ -758,7 +759,8 @@ html{scroll-padding-top:calc(var(--headH, 68px) + 8px);}
     <div class="tab" data-tab="customer">고객 분석</div>
     <div class="tab" data-tab="coupon">쿠폰 사용</div>
     <div class="tab" data-tab="smart">스마트스토어</div>
-    <div class="tab" data-tab="competitor">경쟁사 가격</div>
+    <div class="tab" data-tab="competitor">OTA 가격비교</div>
+    <div class="tab" data-tab="nss">네스스 가격비교</div>
     <div class="tab" data-tab="lowest">최저가상품</div>
     <div class="tab" data-tab="yearprice">연도별 시설금액</div>
     <div class="tab" data-tab="promo">프로모션 관리</div>
@@ -1153,7 +1155,7 @@ html{scroll-padding-top:calc(var(--headH, 68px) + 8px);}
 
     <!-- COMPETITOR PRICE = 숙박가격비교 -->
     <div class="section" id="sec-competitor">
-      <div class="section-title"><span class="num">10</span>경쟁사 가격 (숙박가격비교)</div>
+      <div class="section-title"><span class="num">10</span>OTA 가격비교</div>
       <div class="footnote" style="margin-bottom:14px;">
         숙소 + 날짜를 넣으면 <b>놀이의발견 · 여기어때 · 놀유니버스 · 맘맘 · 마이리얼트립 · 11번가 · 롯데온</b>에서 실시간으로 조회해
         날짜별 최저가를 한 표로 비교합니다. <span style="color:var(--teal);">초록</span> = 그날 최저가,
@@ -1190,6 +1192,29 @@ html{scroll-padding-top:calc(var(--headH, 68px) + 8px);}
       </div>
 
       <div id="cmpResult" style="margin-top:14px;"></div>
+    </div>
+
+    <!-- 네스스 가격비교 (엔진: nss/nss.js) -->
+    <div class="section" id="sec-nss">
+      <div class="section-title"><span class="num">22</span>네스스 가격비교 (네이버 스마트스토어)</div>
+      <div class="footnote" style="margin-bottom:14px;">
+        선정 숙소 10곳을 <b>지정 스마트스토어 8곳</b>의 일반 상품과만 비교합니다. 네이버는 자동으로 조회하지 않으니, 조사 양식에 적어 올려 주세요.
+        가격 우위는 판매처와 일반 상품 여부가 확인된 <b>동일 조건</b>끼리만 계산합니다.
+      </div>
+      <div class="card">
+        <div class="nss-bar">
+          <a class="btn" href="nss/nss-template.xlsx?v=20261214a" download="네스스_가격비교_조사양식.xlsx">조사 양식 받기</a>
+          <label class="btn su-btn-main">조사 파일 올리기<input type="file" id="nssFile" accept=".xlsx"></label>
+          <button class="btn" id="nssOut" type="button" disabled>비교 결과 엑셀 받기</button>
+          <button class="btn" id="nssClear" type="button" disabled>조사 내용 지우기</button>
+        </div>
+        <p id="nssInfo"></p>
+        <p class="su-msg" id="nssMsg" role="status"></p>
+        <p class="su-hint">올린 파일은 이 브라우저에만 저장되고 서버로 보내지 않아요. 다른 PC에서는 파일을 다시 올려 주세요.</p>
+      </div>
+      <div class="kpi-grid" id="nssKpis"></div>
+      <div class="nss-sc"><table class="nss-t" id="nssGrid"></table></div>
+      <div id="nssDetail"></div>
     </div>
 
     <!-- LOWEST PRICE PRODUCT -->
@@ -6813,6 +6838,7 @@ loadData();
 })();
 </script>
 
+<script src="nss/nss.js?v=20261214a"></script>
 <script src="smart/settle.js?v=20261210c"></script>
 <script src="direct/direct.js?v=20261209f"></script>
 <script>
@@ -6821,7 +6847,7 @@ loadData();
   const GROUPS = {
     perf: ['exec', 'kpi', 'sales', 'direct'],
     anal: ['partner', 'product', 'region', 'customer', 'coupon', 'smart'],
-    price: ['competitor', 'lowest', 'yearprice'],
+    price: ['competitor', 'nss', 'lowest', 'yearprice'],
     mkt: ['promo', 'gonggu', 'creator', 'report'],
     make: ['sogu', 'detail', 'banner', 'stale'],
   };

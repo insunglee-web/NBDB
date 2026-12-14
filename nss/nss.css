@@ -1,0 +1,29 @@
+/* 22 네스스 가격비교 */
+.nss-bar{display:flex; flex-wrap:wrap; gap:8px; align-items:center;}
+.nss-bar label.btn,.nss-bar a.btn,.nss-h a.btn{cursor:pointer; text-decoration:none; display:inline-block;}
+.nss-bar label:focus-within{outline:2px solid var(--teal); outline-offset:2px;}
+.nss-bar input[type=file]{position:absolute; width:1px; height:1px; opacity:0;}
+#sec-nss .btn:disabled{opacity:.45; cursor:default;}
+#nssInfo{font-size:13px; color:var(--sub); margin-top:10px;}
+#nssKpis{margin:14px 0;}
+.nss-sc{overflow-x:auto; background:var(--panel); border:1px solid var(--line); border-radius:12px;}
+.nss-t{border-collapse:collapse; width:100%; font-size:13px; font-variant-numeric:tabular-nums;}
+.nss-t th,.nss-t td{padding:10px 12px; border-bottom:1px solid var(--line); text-align:left; vertical-align:top; text-transform:none; letter-spacing:0;}
+.nss-t thead th{background:var(--panel-2); color:var(--sub); font-size:12.5px; font-weight:600; white-space:nowrap;}
+.nss-t tbody tr:last-child>*{border-bottom:0;}
+.nss-t .r{text-align:right; white-space:nowrap;}
+.nss-t small{display:block; color:var(--sub); font-size:12px; font-weight:400; margin-top:4px; line-height:1.5;}
+.nss-t a{color:var(--teal);}
+#nssGrid tbody th{position:sticky; left:0; background:var(--panel); min-width:190px;}
+#nssGrid tr.on th{box-shadow:inset 3px 0 0 var(--teal);}
+#nssGrid tbody th button{border:0; background:none; padding:0; font:inherit; font-weight:600; color:var(--text); cursor:pointer; text-align:left;}
+#nssGrid tbody th button:hover{text-decoration:underline;}
+.nss-b{display:inline-block; padding:3px 8px; border-radius:6px; font-size:12px; font-weight:600; white-space:nowrap; background:var(--panel-2); color:var(--sub);}
+.nss-b.same{background:#E3F4F1; color:#0B6F65;} .nss-b.near{background:#E9EEFB; color:#2C4FA8;} .nss-b.need{background:#FCF1DD; color:#8A5606;}
+.nss-b.no{background:#ECEEF2; color:#4A5465;} .nss-b.todo{background:none; color:var(--sub); font-weight:500;}
+.nss-h{display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px; margin:22px 0 10px;}
+.nss-h h3{font-size:16px;}
+#nssDetail .nss-t{min-width:1180px;}
+.nss-t tr.mine td{background:#F2FAF8;}
+.nss-c{min-width:220px;} .nss-c div{display:flex; gap:8px; line-height:1.6;} .nss-c span:first-child{color:var(--sub); flex:0 0 84px;} .nss-c i{font-style:normal;}
+.nss-na{color:var(--sub);} .nss-need{color:#8A5606;} .nss-win{color:#0B6F65; font-weight:600;} .nss-lose{color:var(--coral); font-weight:600;}
