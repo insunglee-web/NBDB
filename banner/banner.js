@@ -9,18 +9,20 @@
   // 선택·슬라이더와 기본값
   const OPTS = { bnDesign: 'photo', bnStyle: 'veil', bnPal: 'cream', bnLogo: 'dark', bnLay: 'fade', bnAlign: 'left', bnDim: '60' };
   // 사진형 레이아웃·색 — 새 숙소마다 돌려 가며 시작해 배너가 매번 같아 보이지 않게 한다
-  const STYLES = { veil: '사진 위 글자', split: '반반', frame: '액자', center: '가운데 정렬', card: '떠 있는 카드' };
+  const STYLES = { veil: '사진 위 글자', split: '반반', frame: '액자', center: '가운데 정렬', card: '떠 있는 카드', arch: '아치 창' };
+  const PANEL = ['split', 'frame', 'card', 'arch']; // 색 판을 쓰는 레이아웃
   const PALS = {
     cream: { n: '크림', bg: '#F5ECDD', ink: '#2A2118', en: '#A0703F', em: '#D2452B', bdbg: '#2A2118', bdink: '#fff', light: 1 },
     sky: { n: '하늘', bg: '#DDEBF6', ink: '#11304F', en: '#3F6E9A', em: '#1E5FD0', bdbg: '#1E5FD0', bdink: '#fff', light: 1 },
     blush: { n: '살구', bg: '#F8DED2', ink: '#3B1D14', en: '#B05A3C', em: '#C8372D', bdbg: '#C8372D', bdink: '#fff', light: 1 },
     forest: { n: '숲', bg: '#1E4636', ink: '#fff', en: '#E6D3A3', em: '#FFD466', bdbg: '#FFD466', bdink: '#1E4636' },
     navy: { n: '밤', bg: '#17233F', ink: '#fff', en: '#C7D2EE', em: '#FFC24D', bdbg: 'linear-gradient(90deg,#FF4F4F,#FF1468)', bdink: '#fff' },
+    wine: { n: '와인', bg: '#470F1F', ink: '#FFF6EE', en: '#EBC7AE', em: '#FFC3A0', bdbg: '#FBE6D6', bdink: '#470F1F' },
   };
   const ST = Object.keys(STYLES), PK_ = Object.keys(PALS);
   const style = () => $('bnStyle').value, pal = () => PALS[$('bnPal').value] || PALS.cream;
-  const usesPal = () => ['split', 'frame', 'card'].includes(style());
-  function nextCombo() { // 지난번 다음 조합 (5×5 를 고르게 돈다)
+  const usesPal = () => PANEL.includes(style());
+  function nextCombo() { // 지난번 다음 조합 (6×6 을 고르게 돈다)
     let n = 0; try { n = +localStorage.getItem('nbdb-banner-rot') || 0; localStorage.setItem('nbdb-banner-rot', n + 1); } catch (e) {}
     return { bnStyle: ST[n % ST.length], bnPal: PK_[(n * 2 + Math.floor(n / ST.length)) % PK_.length] };
   }
@@ -193,7 +195,7 @@
     const [W, H] = SIZE[kind], pc = kind === 'pc', ph = isPhoto(), iw = img.naturalWidth, ih = img.naturalHeight;
     const veil = ph && style() === 'veil';
     const box = !ph ? (pc ? [1040, 0, 880, 400] : [0, 0, 750, 236]) : veil ? (pc && $('bnLay').value === 'fade' ? [760, 0, 1160, 400] : [0, 0, W, H])
-      : ({ split: pc ? [820, 0, 1100, 400] : [0, 0, 750, 280], frame: pc ? [960, 40, 620, 320] : [40, 32, 670, 250] }[style()] || [0, 0, W, H]);
+      : ({ split: pc ? [820, 0, 1100, 400] : [0, 0, 750, 280], frame: pc ? [960, 40, 620, 320] : [40, 32, 670, 250], arch: pc ? [942, 32, 658, 368] : [40, 26, 670, 264] }[style()] || [0, 0, W, H]);
     const base = Math.max(box[2] / iw, box[3] / ih); // 100% = 칸을 꽉 채우는 크기
     const least = !veil ? base : pc ? H / ih : W / iw;
     const min = Math.ceil((least / base) * 100 - 1e-6);
@@ -258,7 +260,7 @@
     } else { L.up = 0; if (usesPal() && isPhoto()) { g.fillStyle = pal().bg; g.fillRect(0, 0, W, H); } }
     g.drawImage(L.c, 0, 0, W, H);
   }
-  // 사진 위 글자 외의 레이아웃: 색 판·사진 카드·가운데 테두리·떠 있는 카드
+  // 사진 위 글자 외의 레이아웃: 색 판·사진 카드·가운데 테두리·아치 창·떠 있는 카드
   function paintStyle(g, kind, p) {
     const [W, H] = SIZE[kind], pc = kind === 'pc', P = pal(), dim = +$('bnDim').value / 100, st = style();
     const photo = (clip) => { g.save(); g.beginPath(); clip(); g.clip(); g.drawImage(img, p.x, p.y, p.dw, p.dh); g.restore(); };
@@ -279,6 +281,10 @@
       v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, `rgba(0,0,0,${(0.2 + 0.3 * dim).toFixed(3)})`); g.fillStyle = v; g.fillRect(0, 0, W, H);
       g.strokeStyle = 'rgba(255,255,255,.75)'; g.lineWidth = 2;
       pc ? g.strokeRect(330, 30, 1260, 340) : g.strokeRect(24, 24, W - 48, H - 48);
+    } else if (st === 'arch') { // 사진 한 장이 아치 창 세 칸 너머로 이어져 보인다 (가운데 창이 조금 높다)
+      g.fillStyle = P.bg; g.fillRect(0, 0, W, H);
+      const [x, y, w, h] = p.box, gap = 14, aw = (w - gap * 2) / 3, low = pc ? 34 : 22;
+      photo(() => [low, 0, low].forEach((d, i) => g.roundRect(x + i * (aw + gap), y + d, aw, h - d, [aw / 2, aw / 2, 0, 0])));
     } else { // card
       g.drawImage(img, p.x, p.y, p.dw, p.dh);
       if (dim) { g.fillStyle = `rgba(0,0,0,${(0.25 * dim).toFixed(3)})`; g.fillRect(0, 0, W, H); }
@@ -471,9 +477,9 @@
   $('bnStyle').addEventListener('input', () => { home(); which(); });
   $('bnShuffle').addEventListener('click', () => {
     if (!cur) return;
-    let s, c; do { s = ST[Math.floor(Math.random() * ST.length)]; c = PK_[Math.floor(Math.random() * PK_.length)]; } while (s === style() && (c === $('bnPal').value || !['split', 'frame', 'card'].includes(s)));
+    let s, c; do { s = ST[Math.floor(Math.random() * ST.length)]; c = PK_[Math.floor(Math.random() * PK_.length)]; } while (s === style() && (c === $('bnPal').value || !PANEL.includes(s)));
     $('bnStyle').value = s; $('bnPal').value = c; home(); which(); changed();
-    msg('bnMsg2', `${STYLES[s]}${['split', 'frame', 'card'].includes(s) ? ' · ' + PALS[c].n : ''} 스타일로 바꿨어요.`);
+    msg('bnMsg2', `${STYLES[s]}${PANEL.includes(s) ? ' · ' + PALS[c].n : ''} 스타일로 바꿨어요.`);
   });
   $('bnLay').addEventListener('input', () => { view.pc = null; });
   [...FIELDS, ...Object.keys(OPTS), 'bnDateOn'].forEach((f) => $(f).addEventListener('input', changed));
