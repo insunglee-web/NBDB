@@ -1,0 +1,10 @@
+{
+  "name": "local-nss-collector",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "네스스 가격비교: 등록한 스마트스토어 상품의 날짜·객실별 가격을 PC에서 읽어 저장",
+  "scripts": { "dry-run": "node index.mjs --dry-run", "collect": "node index.mjs", "test": "node test/test.mjs" },
+  "engines": { "node": ">=20" },
+  "dependencies": { "playwright-core": "^1.50.0" }
+}

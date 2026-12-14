@@ -34,7 +34,9 @@
       else if (t === 'ad') ads[id] = v; else if (t === 'link') links[`${id0}|${id}`] = v;
       else if (t === 'comp' && v.ad) ads[`${v.store}|${norm(v.name)}`] = v.ad;
     }
-    offers = [...last.values()]; got = Date.now(); err = '';
+    const seen = new Map(), dk = (o) => [o.stay, o.no, o.date].join('\t'); // 자동 수집은 그 날짜의 옵션을 모두 읽으므로, 전에 있다 사라진 옵션은 보이지 않게
+    for (const o of last.values()) if (o.method === 'local_playwright' && o.basis === '옵션가' && o.at > (seen.get(dk(o)) || '')) seen.set(dk(o), o.at);
+    offers = [...last.values()].filter((o) => o.basis !== '옵션가' || o.at >= (seen.get(dk(o)) || '')); got = Date.now(); err = '';
   }
   const adOf = (o) => ads[o.no] || ads[`${(STORES.find(([n]) => n === o.store) || [])[1]}|${norm(o.name)}`] || '';
   async function loadOwn() { // 놀발 요금: 보고 있는 달만
@@ -80,7 +82,7 @@
   const plain = (p) => p.replace(/\[([^\[\]]*)\]/g, '$1 ').trim();
   const when = (at) => `${+at.slice(5, 7)}/${+at.slice(8, 10)} ${at.slice(11, 16)}`;
   const urlOf = (o) => `https://smartstore.naver.com/${esc(o.shop || 'main')}/products/${esc(o.no)}`;
-  const HOW = { paste: '상품 페이지 붙여넣기', upload: '엑셀·CSV', extension: 'Chrome 확장프로그램' }, SHORT = { 쿠폰적용가: '쿠폰가', '가격 기준 확인 불가': '기준 확인 불가', '판매 여부 확인 불가': '판매 확인 불가' };
+  const HOW = { paste: '상품 페이지 붙여넣기', upload: '엑셀·CSV', extension: 'Chrome 확장프로그램', local_playwright: 'PC 자동 수집' }, SHORT = { 쿠폰적용가: '쿠폰가', '가격 기준 확인 불가': '기준 확인 불가', '판매 여부 확인 불가': '판매 확인 불가' };
   function render() {
     const now = today().slice(0, 7); if (ym < now) ym = now;
     $('nssYm').textContent = `${+ym.slice(0, 4)}년 ${+ym.slice(5)}월`;

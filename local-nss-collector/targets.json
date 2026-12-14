@@ -1,0 +1,16 @@
+[
+  {
+    "facility_id": "100725",
+    "facility_name": "스플라스 리솜",
+    "store_name": "종이비행기투어",
+    "product_url": "https://smartstore.naver.com/airjonge/products/13881920050"
+  },
+  {
+    "enabled": false,
+    "facility_id": "100725",
+    "facility_name": "스플라스 리솜",
+    "store_name": "스테이원",
+    "product_url": "https://smartstore.naver.com/stay1cokr/products/13462636138",
+    "pre_select": { "취소규정 확인여부": "확인했으며 동의합니다." }
+  }
+]
