@@ -16,6 +16,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@1,500&display=swap" crossorigin="anonymous"><!-- 배너제작 영문 한 줄 -->
 <link rel="stylesheet" href="nss/nss.css?v=20261214c">
 <link rel="stylesheet" href="banner/banner.css?v=20261214b">
+<script src="kpi/forecast.js?v=20261214a"></script>
 <script src="detail/short.js?v=20261203a"></script>
 <script src="detail/edit.js?v=20261203e"></script>
 <link rel="stylesheet" href="report/report.css?v=20261031b">
@@ -922,6 +923,8 @@ html{scroll-padding-top:calc(var(--headH, 68px) + 8px);}
     <div class="section" id="sec-kpi">
       <div class="section-title"><span class="num">01-K</span>월별 KPI · 숙박 목표 달성 현황</div>
       <style>
+.kpi2-fc{display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; margin-top:10px;}
+@media (max-width:760px){.kpi2-fc{grid-template-columns:minmax(0,1fr);}}
         #kpi2 .kpi2-bar{display:flex; flex-wrap:wrap; gap:8px 14px; align-items:center; margin-bottom:14px; font-size:13px; color:var(--sub);}
         #kpi2 .kpi2-bar select{padding:6px 10px; border:1px solid var(--line); border-radius:8px; background:#fff; font-size:14px; font-weight:600; color:var(--text);}
         #kpi2 #kpi2Status{display:flex; flex-wrap:wrap; gap:8px 12px; align-items:center;}
@@ -979,6 +982,7 @@ html{scroll-padding-top:calc(var(--headH, 68px) + 8px);}
           <div id="kpi2Status">저장본 불러오는 중…</div>
         </div>
         <div class="kpi-grid" id="kpi2Cards"></div>
+        <div class="card" id="kpi2Fc" style="margin-top:14px;" hidden></div>
         <div class="kpi2-charts">
           <div class="card"><h3>월별 거래액 · 목표 대비 (VAT 포함)</h3><div class="cap" id="kpi2CapG"></div><div class="chart-box tall"><canvas id="kpi2ChartG"></canvas></div></div>
           <div class="card"><h3>월별 매출 · 목표 대비 (VAT 미포함)</h3><div class="cap" id="kpi2CapR"></div><div class="chart-box tall"><canvas id="kpi2ChartR"></canvas></div></div>
@@ -3644,6 +3648,8 @@ function computeAndRenderMonthlyKpi(){
   }
   document.getElementById('kpi2Cards').innerHTML = cards.join('');
 
+  kpiForecastRender(o, p, y, now, asOf);
+
   // ── 2. 월별 추이 ──
   const labels = Array.from({length:12}, (_, i) => (i + 1) + '월' + (i === now ? ` (${day}까지)` : ''));
   const shown = now >= 0 ? now + 1 : last;
@@ -3707,6 +3713,50 @@ function computeAndRenderMonthlyKpi(){
     <li><b>필터</b> — 조회기간·공급사·지역 필터는 요약·추이·상세표에 적용되지 않아요(숙박 전체). 월 상세 분석만 공급사·지역 필터를 따라요(${flt.length ? '지금: ' + flt.join(', ') : '지금: 전체'}). 상단 취소 토글은 거래액 실적에 반영돼요.</li>
     <li><b>출처 (저장본 ${KPI_SRC.savedAt})</b> — 목표 거래액 ${src('tgtGmv')}, 목표 매출 ${src('tgtRev')}, 거래액 실적 ${src('gmv')}, 매출 실적 ${src('rev')}. 파일: ${escapeHtml(KPI_SRC.files.a)}${y === 2027 ? ', ' + escapeHtml(KPI_SRC.files.b) : ''}. 값이 바뀌면 저장본(kpi/stay-kpi.json)을 새로 만들어야 해요.</li>
   </ul>`;
+}
+
+// 이번 달 월말 예상 (계산: kpi/forecast.js — 예약 데이터 + 프로모션 관리의 공구 일정). 열 때마다 최신 데이터로 다시 계산한다.
+let KPI_FC_SRC = null, KPI_FC_LOAD = null, KPI_FC = null;
+function kpiForecastLoad(){
+  if(!KPI_FC_LOAD) KPI_FC_LOAD = Promise.all([
+    fetch('https://price-scraper-iota.vercel.app/api/promotions').then((r) => r.json()).then((j) => { if(!j.ok) throw new Error(j.error || '프로모션 일정을 못 읽었어요'); return j.items; }),
+    fetch(FACILITIES_API).then((r) => r.json()).then((j) => Object.fromEntries((j.facilities || []).map((f) => [String(f.id), f.name]))).catch(() => ({})),
+  ]).then(([promos, pkNames]) => { KPI_FC_SRC = { promos, pkNames }; }).catch((e) => { KPI_FC_LOAD = null; throw e; });
+  return KPI_FC_LOAD;
+}
+function kpiForecastRender(o, p, y, now, asOf){
+  const box = document.getElementById('kpi2Fc');
+  box.hidden = now < 0;
+  if(now < 0) return;
+  const M = now + 1, title = `<h3>${M}월 월말 예상 <small style="font-weight:400; color:var(--sub);">추정치 · 열 때마다 최신 예약과 프로모션 관리 일정으로 다시 계산</small></h3>`;
+  if(!window.StayForecast){ box.innerHTML = title + '<p class="kpi2-err">예상 계산 파일을 불러오지 못했어요. 새로고침해 주세요.</p>'; return; }
+  if(!KPI_FC_SRC){
+    box.innerHTML = title + '<p class="kpi2-na">프로모션 일정을 불러와 계산하는 중…</p>';
+    kpiForecastLoad().then(computeAndRenderMonthlyKpi).catch((e) => { box.innerHTML = title + `<p class="kpi2-err">예상을 계산하지 못했어요: ${escapeHtml(e.message || String(e))}</p>`; });
+    return;
+  }
+  if(!KPI_FC || KPI_FC.rows !== DERIVED) KPI_FC = { rows: DERIVED, f: StayForecast.run({ rows: DERIVED, ...KPI_FC_SRC, asOf }) };
+  const f = KPI_FC.f, man = (n) => n >= 1e8 ? (n / 1e8).toFixed(2) + '억' : Math.round(n / 1e4).toLocaleString('ko-KR') + '만';
+  const tg = o.tgtGmv && o.tgtGmv.m[now], tr = o.tgtRev && o.tgtRev.m[now], pg = p && p.gmv && p.gmv.m[now], pr = p && p.rev && p.rev.m[now];
+  const ytd = (k) => o[k] ? o[k].m.slice(0, now).reduce((a, v) => a + (v || 0), 0) : 0;
+  const block = (label, v, lo, hi, t, prev, parts, year) => `<div class="kpi"><div class="label">${label}</div><div class="value">약 ${man(v)}<small class="kpi2-unit">원</small></div>
+    <div class="delta flat">예상 범위 ${man(lo)} ~ ${man(hi)}</div>
+    ${t ? `<div class="delta flat">월 목표 ${man(t)}의 <b>${kPct(v / t)}</b>${v < t ? ` · ${man(t - v)} 부족` : ''}</div>` : ''}${prev ? `<div class="delta flat">작년 ${M}월 ${man(prev)} 대비 <b class="${v >= prev ? 'kpi2-up' : 'kpi2-down'}">${kSigned(v / prev - 1)}</b></div>` : ''}
+    <div class="delta flat">${parts}</div>${year}</div>`;
+  const yearLine = (k, t, v) => t && now ? `<div class="delta flat">연말까지 ${man(ytd(k) + v)} · 연간 목표의 ${kPct((ytd(k) + v) / t)}</div>` : '';
+  const evLeft = f.items.reduce((a, i) => a + i.left, 0);
+  const rowsH = f.items.map((i) => `<tr><td>${+i.start.slice(5, 7)}/${+i.start.slice(8)}~${+i.end.slice(5, 7)}/${+i.end.slice(8)}</td><td style="text-align:left;">${escapeHtml(i.name)} ${i.state === '진행 중' ? '<span class="badge warn">진행 중</span>' : ''}</td><td>${i.so ? man(i.so) : '-'}</td><td><b>+${man(i.left)}</b></td><td style="text-align:left; white-space:normal; min-width:220px;">${escapeHtml(i.why)}</td></tr>`).join('');
+  const chk = f.gmvCheck.map((c) => `${c.m + 1}월 예상 ${man(c.gmv)} → 실제 ${man(c.gmvReal)}`).join(' · ');
+  box.innerHTML = title + `<div class="kpi2-fc">${
+    block('거래액 · VAT 포함 · 취소 포함', f.gmv, f.gmvLow, f.gmvHigh, tg, pg, `지금까지 ${man(f.gmvNow)} + 남은 공구 ${man(evLeft)} + 공구 외 평소 판매 ${man(f.base)}`, yearLine('gmv', o.tgtGmv && o.tgtGmv.ttl, f.gmv))}${
+    block('매출 · VAT 미포함 · 취소 제외', f.rev, f.revLow, f.revHigh, tr, pr, `체크아웃 완료 ${man(f.used)} + 잡힌 예약 ${man(f.open)} 중 ${kPct(f.keep)} + 앞으로 들어올 예약 ${man(f.add)}`, yearLine('rev', o.tgtRev && o.tgtRev.ttl, f.rev))}</div>
+    ${f.items.length ? `<div class="kpi2-scroll" style="margin-top:12px;"><table class="kpi2-t"><thead><tr><th>기간</th><th style="text-align:left;">남은 공구</th><th>지금까지</th><th>${M}월에 더 들어올 금액</th><th style="text-align:left;">근거</th></tr></thead><tbody>${rowsH}<tr class="kpi2-tot"><td>매일</td><td style="text-align:left;">공구 외 평소 판매</td><td>-</td><td><b>+${man(f.base)}</b></td><td style="text-align:left; white-space:normal;">최근 4주 하루 평균 ${man(f.perDay)} × 남은 ${f.days.toFixed(1)}일</td></tr></tbody></table></div>` : ''}
+    <details style="margin-top:10px;"><summary style="cursor:pointer; font-weight:700;">계산 방법과 정확도</summary><ul style="margin:8px 0 0; padding-left:18px; font-size:13px; line-height:1.7; color:var(--sub);">
+      <li><b>처음 하는 공구</b>는 최근 공구 ${f.past}건의 중간값, <b>두 달 안에 다시 하는 공구</b>는 직전 실적의 절반으로 봐요. 진행 중인 공구는 지난 공구들이 같은 시간이 지났을 때보다 몇 배로 끝났는지로 계산해요.</li>
+      <li><b>거래액 범위</b> — 아래는 남은 공구가 약할 때(하위 25% · 재진행 20%), 위는 대형 공구가 섞일 때(평균값 · 재진행이 직전만큼)예요.</li>
+      <li><b>매출</b>은 체크아웃한 달에 잡혀요. 예약이 취소되지 않고 남는 비율과, 새 거래액이 이번 달 매출이 되는 비율(${(f.conv * 100).toFixed(1)}%)은 지난 12개월 같은 날짜의 중간값이에요. 위 카드의 「${M}월 예상」은 지금 잡힌 예약만 센 값이라 이 숫자와 달라요.</li>
+      <li><b>정확도</b> — 지난 6개월을 같은 날짜에 같은 방식으로 예상했다면 매출은 평균 ${kPct(f.revErr)} 빗나갔고, 매출 범위는 이 오차예요.${chk ? ` 거래액은 ${chk}. 갑자기 잡히는 대형 공구는 미리 알 수 없어 크게 빗나갈 수 있어요.` : ''}</li>
+      <li>프로모션 관리에서 종류에 「공구」가 있고 취소·불가·미정이 아닌 일정만 넣어요. 일정을 고치면 새로고침 뒤 예상도 바뀌어요.</li></ul></details>`;
 }
 
 function kpiChart(id, labels, act, tgt, prev, y, last, lab, now){
