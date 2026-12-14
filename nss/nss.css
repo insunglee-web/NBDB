@@ -36,3 +36,9 @@
 .nss-own{margin-top:12px;} .nss-own summary{cursor:pointer; font-size:13px; font-weight:600;} .nss-own .nss-sc{max-height:340px; overflow:auto; margin-top:8px;}
 .nss-o{border-collapse:collapse; width:100%; font-size:13px; font-variant-numeric:tabular-nums;} .nss-o th,.nss-o td{padding:7px 12px; border-bottom:1px solid var(--line); text-align:left; text-transform:none; letter-spacing:0;}
 .nss-o thead th{position:sticky; top:0; background:var(--panel-2); color:var(--sub);} .nss-o .r{text-align:right; white-space:nowrap;} .nss-o tr.off td{color:var(--sub);}
+#sec-nss .nss-mh{font-size:15px; margin:0 0 10px;}
+.nss-days{display:flex; flex-wrap:wrap; gap:6px; margin-bottom:10px;} .nss-days button{padding:6px 10px; border:1px solid var(--line); border-radius:6px; background:var(--panel); color:var(--text); font:inherit; font-size:12.5px; cursor:pointer;} .nss-days button[aria-pressed]{background:var(--teal); border-color:var(--teal); color:#fff;}
+.nss-prod{font-size:13px; margin:0 0 8px; line-height:1.6;} .nss-prod a{color:var(--teal);} .nss-prod .nss-ad{display:inline; margin-left:8px;}
+.nss-o small{display:block; font-size:12px; color:var(--sub); margin-top:2px;} .nss-o small.nss-win{color:#0B6F65;} .nss-o small.nss-lose{color:var(--coral);} .nss-o td{vertical-align:top;}
+.nss-opt{border:0; background:none; padding:0; font:inherit; font-weight:600; color:var(--text); cursor:pointer; text-align:left;} .nss-opt:hover{text-decoration:underline;}
+.nss-lk{display:flex; flex-wrap:wrap; gap:8px; align-items:center; justify-content:space-between; padding:8px 0; border-bottom:1px solid var(--line); font-size:13px;} .nss-lk select{padding:7px 9px; border:1px solid var(--line); border-radius:6px; background:var(--panel); color:var(--text); font:inherit; font-size:13px; max-width:100%;}
