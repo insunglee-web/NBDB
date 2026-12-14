@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>네스스 가격 저장</title>
+<link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <h1>네스스 가격 저장</h1>
+  <p id="msg" role="status">페이지를 읽는 중…</p>
+  <button type="button" id="again" hidden>다시 읽기</button>
+  <main id="main" hidden>
+    <section>
+      <p id="product"></p>
+      <p id="count"></p>
+    </section>
+    <section>
+      <label for="fac">시설</label>
+      <input type="text" id="fac" list="facs" autocomplete="off" placeholder="시설명 검색">
+      <datalist id="facs"></datalist>
+      <p id="facNote" class="note"></p>
+    </section>
+    <section>
+      <h2>객실 <span id="matchNote"></span></h2>
+      <div id="rooms"></div>
+    </section>
+    <section>
+      <fieldset>
+        <legend>네이버 가격비교에서 광고 표시</legend>
+        <label><input type="radio" name="ad" value="" checked> 확인 안 함</label>
+        <label><input type="radio" name="ad" value="일반"> 없음</label>
+        <label><input type="radio" name="ad" value="광고"> 있음</label>
+      </fieldset>
+      <p class="note">「없음」을 고른 상품만 빨강·초록 비교에 들어가요.</p>
+    </section>
+    <button type="button" id="save">대시보드에 저장</button>
+  </main>
+  <p id="done" hidden><a href="https://insunglee-web.github.io/NBDB/" target="_blank" rel="noopener">대시보드 열기</a></p>
+  <script src="lib/match.js"></script>
+  <script src="lib/parse.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>

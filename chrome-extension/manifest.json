@@ -1,0 +1,18 @@
+{
+  "manifest_version": 3,
+  "name": "네스스 가격 저장",
+  "version": "1.0.0",
+  "description": "보고 있는 스마트스토어 상품 페이지의 날짜·객실 가격을 숙박사업실 대시보드 「네스스 가격비교」에 저장합니다.",
+  "minimum_chrome_version": "111",
+  "permissions": ["activeTab", "scripting"],
+  "host_permissions": ["https://price-scraper-iota.vercel.app/*"],
+  "action": {
+    "default_title": "이 상품 가격을 대시보드에 저장",
+    "default_popup": "popup.html",
+    "default_icon": { "16": "icons/16.png", "32": "icons/32.png", "48": "icons/48.png" }
+  },
+  "commands": {
+    "_execute_action": { "suggested_key": { "default": "Alt+Shift+S" }, "description": "이 상품 가격 읽기" }
+  },
+  "icons": { "16": "icons/16.png", "32": "icons/32.png", "48": "icons/48.png", "128": "icons/128.png" }
+}
