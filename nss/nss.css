@@ -32,3 +32,7 @@
 #nssPaste:focus{outline:2px solid var(--teal); outline-offset:1px;}
 .nss-ad{display:block; margin-top:6px; font-size:12px; color:#8A5606;} .nss-ad button{margin-left:4px; padding:3px 9px; border:1px solid var(--line); border-radius:6px; background:var(--panel); color:var(--text); font-size:12px; cursor:pointer;}
 .nss-t td.r small{white-space:normal; min-width:130px;}
+#nssDate{padding:8px 10px; border:1px solid var(--line); border-radius:8px; background:var(--panel); color:var(--text); font:inherit; font-size:14px;}
+.nss-own{margin-top:12px;} .nss-own summary{cursor:pointer; font-size:13px; font-weight:600;} .nss-own .nss-sc{max-height:340px; overflow:auto; margin-top:8px;}
+.nss-o{border-collapse:collapse; width:100%; font-size:13px; font-variant-numeric:tabular-nums;} .nss-o th,.nss-o td{padding:7px 12px; border-bottom:1px solid var(--line); text-align:left; text-transform:none; letter-spacing:0;}
+.nss-o thead th{position:sticky; top:0; background:var(--panel-2); color:var(--sub);} .nss-o .r{text-align:right; white-space:nowrap;} .nss-o tr.off td{color:var(--sub);}
