@@ -14,8 +14,8 @@
 <link rel="stylesheet" href="detail/short.css?v=20261124a">
 <link rel="stylesheet" href="detail/edit.css?v=20261203e">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@1,500&display=swap" crossorigin="anonymous"><!-- 배너제작 영문 한 줄 -->
-<link rel="stylesheet" href="nss/nss.css?v=20261214a">
-<link rel="stylesheet" href="banner/banner.css?v=20261214a">
+<link rel="stylesheet" href="nss/nss.css?v=20261214b">
+<link rel="stylesheet" href="banner/banner.css?v=20261214b">
 <script src="detail/short.js?v=20261203a"></script>
 <script src="detail/edit.js?v=20261203e"></script>
 <link rel="stylesheet" href="report/report.css?v=20261031b">
@@ -1198,19 +1198,19 @@ html{scroll-padding-top:calc(var(--headH, 68px) + 8px);}
     <div class="section" id="sec-nss">
       <div class="section-title"><span class="num">22</span>네스스 가격비교 (네이버 스마트스토어)</div>
       <div class="footnote" style="margin-bottom:14px;">
-        선정 숙소 10곳을 <b>지정 스마트스토어 8곳</b>의 일반 상품과만 비교합니다. 네이버는 자동으로 조회하지 않으니, 조사 양식에 적어 올려 주세요.
+        선정 숙소 10곳을 <b>지정 스마트스토어 8곳</b>의 일반 상품과만 비교합니다. 숙소를 고르고 네이버 가격비교 화면을 복사해 붙여넣으면 지정 스토어 상품만 골라 정리해요.
         가격 우위는 판매처와 일반 상품 여부가 확인된 <b>동일 조건</b>끼리만 계산합니다.
       </div>
       <div class="card">
         <div class="nss-bar">
-          <a class="btn" href="nss/nss-template.xlsx?v=20261214a" download="네스스_가격비교_조사양식.xlsx">조사 양식 받기</a>
+          <a class="btn" href="nss/nss-template.xlsx?v=20261214b" download="네스스_가격비교_조사양식.xlsx">조사 양식 받기</a>
           <label class="btn su-btn-main">조사 파일 올리기<input type="file" id="nssFile" accept=".xlsx"></label>
           <button class="btn" id="nssOut" type="button" disabled>비교 결과 엑셀 받기</button>
           <button class="btn" id="nssClear" type="button" disabled>조사 내용 지우기</button>
         </div>
         <p id="nssInfo"></p>
         <p class="su-msg" id="nssMsg" role="status"></p>
-        <p class="su-hint">올린 파일은 이 브라우저에만 저장되고 서버로 보내지 않아요. 다른 PC에서는 파일을 다시 올려 주세요.</p>
+        <p class="su-hint">붙여넣거나 올린 내용은 이 브라우저에만 저장되고 서버로 보내지 않아요.</p>
       </div>
       <div class="kpi-grid" id="nssKpis"></div>
       <div class="nss-sc"><table class="nss-t" id="nssGrid"></table></div>
@@ -6802,7 +6802,7 @@ loadData();
 })();
 </script>
 
-<script src="banner/banner.js?v=20261214a"></script>
+<script src="banner/banner.js?v=20261214b"></script>
 <script>
 // 상단 고정: 필터 줄이 화면 위에 붙었는지 보고 얇은 모양(.stuck)으로 바꾼다.
 (() => {
@@ -6838,7 +6838,7 @@ loadData();
 })();
 </script>
 
-<script src="nss/nss.js?v=20261214a"></script>
+<script src="nss/nss.js?v=20261214b"></script>
 <script src="smart/settle.js?v=20261210c"></script>
 <script src="direct/direct.js?v=20261209f"></script>
 <script>

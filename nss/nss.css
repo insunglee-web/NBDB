@@ -27,3 +27,8 @@
 .nss-t tr.mine td{background:#F2FAF8;}
 .nss-c{min-width:220px;} .nss-c div{display:flex; gap:8px; line-height:1.6;} .nss-c span:first-child{color:var(--sub); flex:0 0 84px;} .nss-c i{font-style:normal;}
 .nss-na{color:var(--sub);} .nss-need{color:#8A5606;} .nss-win{color:#0B6F65; font-weight:600;} .nss-lose{color:var(--coral); font-weight:600;}
+#sec-nss .nss-paste{margin-bottom:12px;} .nss-paste .nss-bar span{font-size:13px; color:var(--sub);}
+#nssPaste{width:100%; margin-top:10px; padding:12px; border:1.5px dashed #9AA6B5; border-radius:8px; background:var(--panel-2); color:var(--text); font:inherit; font-size:14px; resize:none;}
+#nssPaste:focus{outline:2px solid var(--teal); outline-offset:1px;}
+.nss-ad{display:block; margin-top:6px; font-size:12px; color:#8A5606;} .nss-ad button{margin-left:4px; padding:3px 9px; border:1px solid var(--line); border-radius:6px; background:var(--panel); color:var(--text); font-size:12px; cursor:pointer;}
+.nss-t td.r small{white-space:normal; min-width:130px;}
