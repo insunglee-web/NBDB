@@ -36,15 +36,17 @@
     const slug = `${html}\n${text}`.match(new RegExp(`smartstore\\.naver\\.com/([^/"'\\s?#]+)/products/${no}`));
     const biz = all.match(/상호명\s*\n?\s*([^\n(]+)/), seller = biz ? biz[1].trim() : '';
     const a = L.findIndex((x) => /^옵션 선택/.test(x)), b = L.findIndex((x, i) => i > a && /^구매하기/.test(x));
-    const box = L.slice(a + 1, b < 0 ? a + 1 : b), has = (x) => / \/ /.test(x) && !/\([+-][\d,]+원\)/.test(x);
-    let k = -1, picked = ''; box.forEach((x, i) => { if (has(x) && i === k + 1) { k = i; picked = dateOf(x, today) || picked; } });
+    const raw = L.slice(a + 1, b < 0 ? a + 1 : b), cut = raw.findIndex((x) => /^(상품명|수량|총 ?\d+ ?개|총 ?(상품 ?)?금액|[\d,]+원$)/.test(x)), box = cut < 0 ? raw : raw.slice(0, cut), has = (x) => / \/ /.test(x) && !/\([+-][\d,]+원\)/.test(x);
+    let k = -1, picked = '', chosen = false; // 옵션 칸 아래 「상품명… 총 금액」은 이미 고른 상품의 요약이라 뺐다
+    box.forEach((x, i) => { if (has(x) && i === k + 1) { k = i; chosen = !!picked && !dateOf(x, today); picked = dateOf(x, today) || picked; } });
     const items = box.slice(k + 2).filter((x) => !/(선택|하세요|주세요)$/.test(x)).map((x) => { // k+1 은 펼친 옵션의 제목
       const d = x.match(/\(([+-])([\d,]+)원\)/), add = d ? (d[1] === '-' ? -1 : 1) * price(d[2]) : 0;
       return { t: x.replace(/\([+-][\d,]+원\)/, '').replace(/\(?품절\)?/, '').trim(), sale: base + add, soldOut: /품절/.test(x) };
     }).filter((x) => x.t);
     const dated = items.filter((x) => dateOf(x.t, today) && /^(20\d\d|\d{1,2}월)/.test(x.t));
     let kind = '', offers = [];
-    if (items.length && dated.length === items.length) {
+    if (chosen) kind = 'chosen'; // 객실까지 고른 화면은 목록의 시작을 확정할 수 없어 읽지 않는다
+    else if (items.length && dated.length === items.length) {
       kind = 'days'; const m = name.match(/\s[-–]\s(.+)$/);
       if (m) { // 상품명 「숙소 - 객실+패키지」, 괄호 밖의 첫 + 에서 나눔
         let dep = 0, c = -1; [...m[1]].some((ch, i) => { if (ch === '(') dep++; if (ch === ')') dep--; if (ch === '+' && !dep) { c = i; return true; } return false; });
