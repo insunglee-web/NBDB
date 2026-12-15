@@ -896,7 +896,7 @@ html{scroll-padding-top:calc(var(--headH, 68px) + 8px);}
           <p class="dc-help">
             <b>기계약</b> = 놀발 어드민에 [특가]로 등록된 숙소 전부. CMS 쓰기 전·후로 나눠 등록된 중복은 하나로 세고, 예약도 합쳐요. 숙소명을 누르면 팔린 상품이 나와요.<br>
             <b>유형</b> = 어드민 계약 유형(직계약 / 여행의 완성·플레이스엠 같은 대행사) · <b>비노출</b> = 지금 놀발에 노출하지 않는 숙소. 계약이 끝났는지는 어드민에 나오지 않아요.<br>
-            <b>최근 판매 있음</b> = 최근 90일 안에 예약이 있음 · <b>최근 판매 없음</b> = 예약은 있었지만 90일 넘게 끊김 · <b>판매 이력 없음</b> = 2023년부터 예약이 없음<br>
+            <b>최근 판매 있음</b> = 최근 90일 안에 예약이 있음 · <b>최근 판매 없음</b> = 예약은 있었지만 90일 넘게 끊김 · <b>판매 이력 없음</b> = 2021년 7월부터 예약이 없음<br>
             거래액은 예약 생성일 기준이고, 위쪽 기간·공급사·지역 필터는 적용되지 않아요. 「취소 미포함 / 취소 포함」은 따라요.
           </p>
         </div>
@@ -1274,7 +1274,7 @@ html{scroll-padding-top:calc(var(--headH, 68px) + 8px);}
     <div class="section" id="sec-yearprice">
       <div class="section-title"><span class="num">12</span>연도별 시설금액 (판매내역 기준)</div>
       <div class="footnote" style="margin-bottom:14px;">
-        판매내역 시트에서 선택한 시설의 <b>체크인일이 기간(월/일)에 속하는 예약</b>을 연도별로 모아
+        어드민 예약 내역에서 선택한 시설의 <b>체크인일이 기간(월/일)에 속하는 예약</b>을 연도별로 모아
         객실별 <b>1박·1객실당 평균 판매가</b>(판매가 ÷ 박수 ÷ 객실수)를 비교합니다. 취소 건과 판매가 0원 건은 제외합니다.
         날짜의 연도는 무시하고 월/일만 사용합니다. 상단 날짜·공급사·지역 필터는 적용되지 않습니다.
       </div>
@@ -1831,7 +1831,7 @@ html{scroll-padding-top:calc(var(--headH, 68px) + 8px);}
       </p>
     </div>
 
-    <!-- 마케팅 결과 보고서 (엔진: report/report.js, 템플릿: report/report.css, 데이터: 판매내역 시트 + 프로모션 관리 + MD 입력) -->
+    <!-- 마케팅 결과 보고서 (엔진: report/report.js, 템플릿: report/report.css, 데이터: 어드민 예약 내역 + 프로모션 관리 + MD 입력) -->
     <div class="section" id="sec-report">
       <div class="section-title"><span class="num">16</span>마케팅 결과 보고서 (숙소 담당자용 PDF)</div>
       <style>
@@ -2177,10 +2177,6 @@ html{scroll-padding-top:calc(var(--headH, 68px) + 8px);}
 </div>
 
 <script>
-const SHEET_ID = "19YzCIYaKWh7BD5wWQqQZqouQMWIIt67Be7wBSOEHl5Y";
-const GID = "0";
-// 웹에 게시된 CSV 링크 (파일 > 공유 > 웹에 게시). gviz 방식보다 CORS 허용이 안정적입니다.
-const PUBLISHED_CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vS5pbA_GBfgV0yojqQv6uiBjEWq5pe-zfLK8oYHTI_avPSl431Muek_B0qQk2OizzKJmDh5sOQ2aQ_Q/pub?gid=0&single=true&output=csv";
 let RAW = [];
 let COLS = {};
 let CHARTS = {};
@@ -2210,34 +2206,8 @@ function chartBase(){
 let _loadTimeoutId = null;
 let _loadTickerId = null;
 
-// RFC4180-safe CSV parser: handles quoted fields containing commas, quotes,
-// and embedded newlines (this data has multi-line values like 투숙인원).
-function parseCSV(text){
-  const rows = [];
-  let row = [], field = '', inQuotes = false;
-  for(let i=0; i<text.length; i++){
-    const c = text[i], next = text[i+1];
-    if(inQuotes){
-      if(c === '"' && next === '"'){ field += '"'; i++; }
-      else if(c === '"'){ inQuotes = false; }
-      else { field += c; }
-    } else {
-      if(c === '"'){ inQuotes = true; }
-      else if(c === ','){ row.push(field); field=''; }
-      else if(c === '\r'){ /* skip, handled by \n */ }
-      else if(c === '\n'){ row.push(field); rows.push(row); row=[]; field=''; }
-      else { field += c; }
-    }
-  }
-  if(field.length || row.length){ row.push(field); rows.push(row); }
-  return rows.filter(r => !(r.length===1 && r[0]===''));
-}
-
 // ---------- 판매내역 불러오기 (속도) ----------
-// 1) 대시보드가 실제로 쓰는 열만 받는다 (49열 → 19열). 헤더가 옮겨져 필요한 이름이 빠지면 전체 열로 다시 받는다.
-// 2) 마지막으로 받은 데이터를 이 브라우저(IndexedDB)에 저장 → 다음에 열면 바로 보여 주고, 새 데이터는 뒤에서 받아 바꾼다.
-const SHEET_SELECT = 'select A,B,D,T,U,W,X,Z,AD,AE,AF,AG,AH,AI,AK,AL,AM,AN,AV';
-const NEEDED_HEADERS = ['진행상태','생성일','취소일','공급사','로컬1','숙소명','객실수','예약자 연락처','투숙인원','체크인','체크아웃','박수','상품명','판매가','놀발 수수료'];
+// 마지막으로 받은 데이터를 이 브라우저(IndexedDB)에 저장 → 다음에 열면 바로 보여 주고, 새 데이터는 뒤에서 받아 바꾼다.
 let LETTER_POS = null; // 원본 열 문자 → RAW 안의 위치 (일부 열만 받을 때 colL 이 쓰는 표)
 let COL_IDS = [];      // RAW 위치 → 원본 열 문자
 const sheetCache = {
@@ -2256,7 +2226,7 @@ function setSyncStatus(kind, text, title){
   document.getElementById('rowCount').textContent = fmtNum(RAW.length)+' rows';
 }
 
-function loadData(full){
+function loadData(){
   const hasData = RAW.length > 0; // 새로고침 버튼: 지금 화면은 그대로 두고 뒤에서 받는다
   let freshDone = false;
   if(hasData){
@@ -2296,17 +2266,8 @@ function loadData(full){
       <div class="err-box">
         <h3>⚠ 데이터를 불러오지 못했습니다</h3>
         <p style="white-space:pre-wrap;">${(message||'').toString().replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}</p>
-        <p>가장 흔한 원인은 시트 공유 설정입니다. 아래를 확인해주세요:</p>
-        <p>1) 시트 우측 상단 <b>공유</b> → "링크가 있는 모든 사용자" → <b>뷰어</b>로 설정<br>
-        2) 대상 탭의 gid 확인 (현재 gid=${GID}, 스프레드시트 하단 탭 클릭 시 주소창의 <code>#gid=숫자</code> 값과 비교)<br>
-        3) 헤더가 <b>1행</b>에 있는지 확인<br>
-        4) 이 파일을 Claude 화면, VS Code 내장 미리보기(Simple Browser/Live Preview) 등 <b>샌드박스 뷰어가 아니라 실제 브라우저(Chrome 등)</b>에서 직접 열었는지 확인</p>
-        <p><code>SHEET_ID: ${SHEET_ID}</code></p>
-        <p style="margin-top:14px; padding-top:10px; border-top:1px dashed var(--line);">
-          <b>⚠ 가장 중요한 체크:</b> 아래 "현재 주소"가 <code>claude.ai</code>, <code>claude.site</code>, <code>about:srcdoc</code>이거나 주소창 자체가 안 보이는 내장 미리보기 창이면,
-          외부 사이트 접속이 전면 차단된 샌드박스 화면을 보고 계신 것입니다.
-          이 경우 파일을 반드시 <b>다운로드한 뒤, Chrome 등 실제 브라우저 새 탭에 파일을 직접 드래그하거나 Ctrl+O로 열어야</b> 정상 작동합니다.
-        </p>
+        <p>놀발 어드민 예약 내역을 받지 못했어요. 어드민이 바쁘면 잠시 안 될 수 있으니 1~2분 뒤 "다시 시도"를 눌러 주세요.</p>
+        <p>계속 안 되면 사내망·VPN·방화벽에서 <code>price-scraper-iota.vercel.app</code> 접속이 막혀 있는지 확인해 주세요. 파일 미리보기 창이 아니라 Chrome 같은 실제 브라우저에서 열어야 합니다.</p>
         <p>현재 주소: <code id="curUrl"></code></p>
         <button class="btn" onclick="loadData()" style="margin-top:12px;">다시 시도</button>
       </div>`;
@@ -2314,31 +2275,23 @@ function loadData(full){
     if(curUrlEl) curUrlEl.textContent = window.location.href;
   }
 
-  // JSONP load via <script> tag: this bypasses CORS entirely (unlike fetch()),
-  // because <script src> requests are not subject to the same-origin/CORS policy.
-  // Google's gviz endpoint supports wrapping its JSON response in a callback
-  // function name via the tqx=responseHandler:NAME parameter.
-  const cbName = '__gvizCb_' + Math.random().toString(36).slice(2);
-  const prevScript = document.getElementById('gvizScript');
-  if(prevScript) prevScript.remove();
+  function cleanup(){ clearTimeout(_loadTimeoutId); clearInterval(_loadTickerId); }
 
-  function cleanup(){ clearTimeout(_loadTimeoutId); clearInterval(_loadTickerId); delete window[cbName]; const s=document.getElementById('gvizScript'); if(s) s.remove(); }
-
-  // 받은 표(t)로 화면 만들기 — 어드민 주문 API·시트 공통
-  function useTable(t, src){
+  // 받은 표(t)로 화면 만들기
+  function useTable(t){
     freshDone = true;
     cleanup();
     var firstRender = !DERIVED.length;
     try{
       applyTable(t);
-      DATA_SOURCE = src;
       const old = t.stale || [];
-      if(src !== 'api') setSyncStatus('err', '예비 시트 (최신 아님)', '어드민 예약 내역을 못 받아 판매내역 시트로 열었어요. 잠시 뒤 새로고침해 주세요. ' + API_ERROR);
+      const miss = t.missing || [];
+      if(miss.length) setSyncStatus('err', `${miss.length}개월 못 받음`, '이번에 못 받아 빠져 있는 달: ' + miss.join(', ') + ' · 잠시 뒤 새로고침해 주세요.');
       else if(old.length) setSyncStatus('cache', `일부 달은 저장본 (${old.length}개월)`, '어드민이 바빠 새로 못 읽은 달: ' + old.map(x => `${x.month} (${new Date(x.at).toLocaleString('ko-KR')} 기준)`).join(', '));
       else setSyncStatus('live', 'LIVE', '놀발 어드민 예약 내역에서 바로 받음');
-      document.getElementById('lastSync').textContent = (src === 'api' ? '어드민 동기화: ' : '시트 동기화: ') + new Date().toLocaleTimeString('ko-KR');
+      document.getElementById('lastSync').textContent = '어드민 동기화: ' + new Date().toLocaleTimeString('ko-KR');
       // 다음에 열 때 바로 보여 줄 저장본 (화면 그린 뒤에)
-      if(src === 'api') setTimeout(() => sheetCache.put({ ...t, at: Date.now() }), 1500); // 예비 시트는 오래된 데이터라 저장하지 않는다
+      if(!miss.length) setTimeout(() => sheetCache.put({ ...t, at: Date.now() }), 1500);
     }catch(err){
       showError('(STAGE: 데이터 수신/파싱) ' + err.message + (err.stack? '\n\n['+err.stack.split('\n').slice(0,3).join(' | ')+']':''));
       return;
@@ -2351,7 +2304,7 @@ function loadData(full){
     }
     try{
       // 처음이면 전체 구성, 저장본·이전 데이터가 이미 그려져 있으면 숫자만 다시
-      if(firstRender) buildAll(); else refreshAll();
+      if(firstRender) buildAll(); else { setDateRange(); refreshAll(); }
     }catch(err){
       showError('(STAGE: buildAll — 화면 렌더링 중 오류) ' + err.message + (err.stack? '\n\n['+err.stack.split('\n').slice(0,3).join(' | ')+']':''));
       return;
@@ -2360,68 +2313,42 @@ function loadData(full){
     document.getElementById('app').style.display='block';
   }
 
-  // ① 기본: 놀발 어드민 예약 내역 (price-scraper /api/bookings, 월별 · 개인정보 제외)
+  // 놀발 어드민 예약 내역 (price-scraper /api/bookings, 월별 · 개인정보 제외)
   loadFromApi((done, all) => {
     const el = document.getElementById('loadElapsed');
     if(el && el.parentNode) el.parentNode.lastChild.textContent = `초 경과 · 어드민 예약 내역 ${done}/${all}개월)`;
-  }).then(t => useTable(t, 'api')).catch(err => {
+  }).then(useTable).catch(err => {
     console.warn('[대시보드] 어드민 예약 내역을 못 받음:', err);
-    API_ERROR = err.message;
-    // 이미 보여 주는 데이터가 있으면 그대로 둔다 (예비 시트는 갱신이 멈춰 있어 덮어쓰면 최근 예약이 사라짐)
-    if(RAW.length){ cleanup(); showError('어드민 예약 내역: ' + err.message); return; }
-    loadSheet();
+    cleanup();
+    showError('어드민 예약 내역: ' + err.message);
   });
-
-  // ② 예비: 판매내역 시트 (어드민 쪽이 안 될 때만)
-  function loadSheet(){
-  window[cbName] = function(json){
-    try{
-      if(!json){ throw new Error('빈 응답을 받았습니다. (STAGE: gviz_response) 외부 네트워크 요청이 차단된 환경(사내망, 미리보기 뷰어 등)일 가능성이 높습니다.'); }
-      if(json.status === 'error'){ throw new Error('(STAGE: gviz_status) ' + (json.errors?.[0]?.detailed_message || 'Google Sheets 오류 응답')); }
-      const table = json.table;
-      if(!table || !table.cols){ throw new Error('(STAGE: gviz_table) 시트 테이블 구조를 읽지 못했습니다. 시트 공유 설정 또는 gid를 확인해주세요.'); }
-      const t = {
-        labels: table.cols.map(c => (c && c.label || '').trim()),
-        ids: table.cols.map(c => (c && c.id) || ''),
-        rows: (table.rows||[]).map(r => (r.c||[]).map(c => c ? (c.f ?? c.v) : null)),
-      };
-      // 일부 열만 받았는데 필요한 헤더가 없으면(시트 열이 옮겨짐) 전체 열로 다시
-      if(!full && NEEDED_HEADERS.some(h => !t.labels.includes(h))){ full = true; cleanup(); loadSheet(); return; }
-      useTable(t, 'sheet');
-    }catch(err){
-      showError('(STAGE: 데이터 수신/파싱) ' + err.message + (err.stack? '\n\n['+err.stack.split('\n').slice(0,3).join(' | ')+']':''));
-    }
-  };
-
-  const script = document.createElement('script');
-  script.id = 'gvizScript';
-  const gvizUrl = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:json;responseHandler:${cbName}&gid=${GID}${full ? '' : '&tq=' + encodeURIComponent(SHEET_SELECT)}&t=${Date.now()}`;
-  script.src = gvizUrl;
-  script.onerror = () => showError('(STAGE: script_load) 어드민 예약 내역(' + (API_ERROR || '') + ')과 판매내역 시트 모두 받지 못했습니다. 네트워크(사내망/VPN/방화벽)나 시트 공유 설정을 확인해주세요.');
-  document.body.appendChild(script);
-  }
 
   // 어드민 월별 조회(수십 개월)가 처음엔 1분 가까이 걸릴 수 있어 넉넉하게 대기합니다.
   _loadTimeoutId = setTimeout(()=>{
-    showError('응답 시간이 2분을 초과했습니다. 잠시 뒤 "다시 시도"를 눌러주세요.' + (API_ERROR ? '\n(어드민: ' + API_ERROR + ')' : ''));
-  }, 120000);
+    showError('응답 시간이 4분을 초과했습니다. 잠시 뒤 "다시 시도"를 눌러주세요.');
+  }, 240000);
 }
 
-// 놀발 어드민 예약 내역을 2023-01 부터 이번 달까지 월별로 받아 하나의 표로 (6개월씩 동시에)
+// 놀발 어드민 예약 내역을 첫 예약 달(2021-07, 그 전은 0건)부터 이번 달까지 월별로 받아 하나의 표로.
+// 2023-01 이후는 6개월씩 동시에, 그 전은 어드민에 부담이 없게 한 달씩 차례로 받는다.
 const BOOKINGS_API = 'https://price-scraper-iota.vercel.app/api/bookings';
-const BOOKINGS_FROM = '2023-01';
-let DATA_SOURCE = '';
-let API_ERROR = '';
+const BOOKINGS_FROM = '2021-07';
+const BOOKINGS_OLD_TO = '2022-12';
+const BOOKINGS_OLD_ON = '2026-12-16'; // 2023년 이전 달은 이 날(한국 시간)부터 받는다
 async function loadFromApi(onProgress){
   const months = [];
   const now = new Date(Date.now() + 9*3600e3);
-  let y = +BOOKINGS_FROM.slice(0,4), m = +BOOKINGS_FROM.slice(5);
+  const from = now.toISOString().slice(0,10) >= BOOKINGS_OLD_ON ? BOOKINGS_FROM : '2023-01';
+  let y = +from.slice(0,4), m = +from.slice(5);
   while(y < now.getUTCFullYear() || (y === now.getUTCFullYear() && m <= now.getUTCMonth()+1)){
     months.push(`${y}-${String(m).padStart(2,'0')}`);
     if(++m > 12){ m = 1; y++; }
   }
   const parts = new Array(months.length);
-  let next = 0, done = 0;
+  const isOld = (mon) => mon <= BOOKINGS_OLD_TO;
+  const oldCount = months.filter(isOld).length; // months 앞쪽이 옛 달
+  const missing = [];
+  let next = oldCount, done = 0;
   async function one(mon){
     for(let k = 0; k < 3; k++){
       try{
@@ -2439,9 +2366,16 @@ async function loadFromApi(onProgress){
       done++; if(onProgress) onProgress(done, months.length);
     }
   }));
+  for(let i = 0; i < oldCount; i++){
+    // 옛 달 하나를 못 받았다고 전체를 막지 않고, 빠진 달을 상태 표시에 알린다
+    try{ parts[i] = await one(months[i]); }catch(e){ console.warn('[대시보드] 옛 예약 내역 못 받음:', e); missing.push(months[i]); }
+    done++; if(onProgress) onProgress(done, months.length);
+    // 어드민에서 방금 새로 읽은 달이면 잠깐 쉬고 다음 달
+    if(parts[i] && Date.now() - Date.parse(parts[i].cachedAt) < 60000) await new Promise(ok => setTimeout(ok, 500));
+  }
   // 칸 이름은 칸이 가장 많은 달 기준 (새 칸은 맨 뒤에 붙고, 서버에 오래 저장된 옛 달에는 아직 없을 수 있음)
   const first = parts.filter(p => p && p.labels).sort((a, b) => b.labels.length - a.labels.length)[0];
-  return { labels: first.labels, ids: first.ids, rows: parts.flatMap(p => p.rows || []), stale: parts.filter(p => p && p.stale).map(p => ({ month: p.month, at: p.cachedAt })) };
+  return { labels: first.labels, ids: first.ids, missing, rows: parts.flatMap(p => (p && p.rows) || []), stale: parts.filter(p => p && p.stale).map(p => ({ month: p.month, at: p.cachedAt })) };
 }
 
 // ---------- helpers ----------
@@ -2583,7 +2517,18 @@ function applyFilters(){
   });
 }
 
+function setDateRange(){
+  // 데이터 기간에 맞춰 날짜 필터 min/max 기본값 세팅
+  const minD = minDateOf(DERIVED), maxD = maxDateOf(DERIVED);
+  if(minD && maxD){
+    const toInputVal = d => d.toISOString().slice(0,10);
+    const startEl = document.getElementById('filterStart'), endEl = document.getElementById('filterEnd');
+    startEl.min = toInputVal(minD); startEl.max = toInputVal(maxD);
+    endEl.min = toInputVal(minD); endEl.max = toInputVal(maxD);
+  }
+}
 function populateFilterOptions(){
+  setDateRange();
   const wrap = document.getElementById('ssWrap-supplier');
   if(wrap.dataset.populated) return; // 최초 1회만 채움 (데이터 새로고침 시에는 그대로 유지)
   const suppliers = [...new Set(DERIVED.map(d=>d.supplier).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'ko'));
@@ -2595,14 +2540,6 @@ function populateFilterOptions(){
   // competitorFacility / lowestFacility 는 놀발 API 목록으로 별도 채움 (cmpLoadFacilities / loadLowestFacilities)
   safeRun('initYearPrice', initYearPrice);
   wrap.dataset.populated = '1';
-  // 데이터 기간에 맞춰 날짜 필터 min/max 기본값 세팅
-  const minD = minDateOf(DERIVED), maxD = maxDateOf(DERIVED);
-  if(minD && maxD){
-    const toInputVal = d => d.toISOString().slice(0,10);
-    const startEl = document.getElementById('filterStart'), endEl = document.getElementById('filterEnd');
-    startEl.min = toInputVal(minD); startEl.max = toInputVal(maxD);
-    endEl.min = toInputVal(minD); endEl.max = toInputVal(maxD);
-  }
   // 패널 바깥 클릭 시 닫기 (한 번만 등록)
   if(!window.__ssOutsideClickBound){
     document.addEventListener('click', (e)=>{
@@ -2747,12 +2684,8 @@ function renderSmart(){
   const net = inc ? rows : rows.filter(d => !d.cancelled);
   const sum = (a, f) => a.reduce((s,d) => s + (f(d)||0), 0);
   const all = DERIVED.filter(d => SMART_CH.test(d.salesCh || ''));
-  if(DATA_SOURCE && DATA_SOURCE !== 'api'){
-    el('smNote').textContent = '판매내역 시트로 열려 있어 판매채널 정보가 없어요. 새로고침해 주세요.';
-  } else {
-    const first = all.reduce((m,d) => (!m || d.created < m) ? d.created : m, null);
-    el('smNote').textContent = first ? `${ymd(first)} 첫 주문부터 · 전체 ${all.length}건` : '';
-  }
+  const first = all.reduce((m,d) => (!m || d.created < m) ? d.created : m, null);
+  el('smNote').textContent = first ? `${ymd(first)} 첫 주문부터 · 전체 ${all.length}건` : '';
   const gmv = sum(net, d => d.price), fee = sum(net, d => d.profit), ch = sum(net, d => d.chFee), dep = sum(net, d => d.chDeposit);
   const cards = [
     [inc ? '주문(취소 포함)' : '주문(취소 제외)', net.length + '건', `전체 ${rows.length}건 · 취소 ${rows.filter(d => d.cancelled).length}건`],
@@ -3356,7 +3289,7 @@ function computeAndRenderRegionChannel(){
             tooltip:{backgroundColor:'#1E2633', borderColor:'#1E2633', borderWidth:1, padding:10, titleFont:{size:11}, bodyFont:{size:11},
               callbacks:{label:(c)=>`${c.raw.name}: 건수 ${fmtNum(c.raw.x)} / 객단가 ${fmtWonShort(c.raw.y)}원`}},
             datalabels:{display:true, color:'#3A4556', font:{size:9.5,weight:600}, anchor:'end', align:'top', offset:3,
-              formatter:(val,dctx)=>`${dctx.raw.name} (${fmtNum(dctx.raw.x)}건·${dlFormat(dctx.raw.y)}원)`}
+              formatter:(val)=>`${val.name} (${fmtNum(val.x)}건·${dlFormat(val.y)}원)`}
           },
           scales:{
             x:{min:0, title:{display:true,text:'예약건수',color:'#5F6B7D'},grid:{color:'#EDF0F4'}},
