@@ -14,9 +14,8 @@
   ];
   const OTHER = new Set([92930, 92933, 30111]); // 주소만 같고 다른 숙소 (제주신화월드 메리어트관·서머셋)
   const STATE = { on: '최근 판매 있음', slow: '최근 판매 없음', none: '판매 이력 없음' };
-  const VENDOR = /아고다|agoda|온다|웹투어|호텔스토리|travelscape|expedia|익스피디아|떠나요|호텔엔조이|동무해피데이즈|플레이스엠|여행의 완성|쇼플레이스|플러스앤|이비즈네트웍스|플레이스토리/i; // 같은 이름으로 들어오는 벤더 예약은 직계약 실적이 아님 ([특가] 로 팔린 건은 공급사와 상관없이 직계약)
-  const SPECIAL = /^\s*\[\s*특가/;
-  const TYPE = { DIRECT_DEAL: '직계약', DIRECT_AGENCY: '대행사' };
+  // 직계약 판단은 채널 분석과 같은 함수(index.html classifyChannel)로 한다. 중개 공급사는 [특가] 라도 직계약이 아님(2026-12-15 결정)
+  const isDirect = (supplier) => classifyChannel(supplier) === '직계약';
   const $ = (id) => document.getElementById(id);
   const esc = (s) => escapeHtml(s);
   const pad = (n) => String(n).padStart(2, '0');
@@ -65,7 +64,7 @@
   }
 
   let stays = null, stayErr = '', loading = false, rows = [], total = 0;
-  let year = thisYear(), sort = 'gmv', dir = -1, stepPick = '', openPk = null;
+  let year = thisYear(), sort = 'gmv', dir = -1, stepPick = '', openPk = null, cut = 0;
 
   async function loadStays() {
     if (loading) return;
@@ -73,7 +72,10 @@
     try {
       const j = await (await fetch(API)).json();
       if (!j.ok || !j.facilities.length) throw new Error(j.error || '목록이 비어 있어요');
-      stays = merge(j.facilities);
+      const own = j.facilities.filter((s) => s.type !== 'DIRECT_AGENCY' && isDirect(s.vendor));
+      cut = j.facilities.length - own.length;
+      stays = merge(own);
+      $('dcCut').textContent = `(${cut}개)`;
     } catch (e) { stayErr = String(e.message || e); }
     loading = false;
     render();
@@ -118,7 +120,7 @@
     const from90 = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 90);
     const by = new Map();
     rows = (stays || []).map((s) => {
-      const r = { pk: s.id, pks: s.pks, dups: s.dups, cms: s.cms || '', name: s.name, show: s.display ? '노출' : '비노출', type: TYPE[s.type] || s.type || '-', region: '', supplier: s.vendor || '', gmv: 0, n: 0, prev: 0, first: null, last: null, prods: new Map() };
+      const r = { pk: s.id, pks: s.pks, dups: s.dups, cms: s.cms || '', name: s.name, show: s.display ? '노출' : '비노출', region: '', supplier: s.vendor || '', gmv: 0, n: 0, prev: 0, first: null, last: null, prods: new Map() };
       for (const x of [s, ...s.dups]) by.set(nameKey(x.name), r);
       return r;
     });
@@ -126,7 +128,7 @@
     for (const d of activeRows(DERIVED)) {
       const y = d.created.getFullYear();
       if (y === year) total += d.price;
-      if (VENDOR.test(d.supplier) && !SPECIAL.test(d.stay)) continue;
+      if (d.channel !== '직계약') continue;
       const r = by.get(nameKey(d.stay));
       if (!r) continue;
       if (!r.first || d.created < r.first) r.first = d.created;
@@ -150,11 +152,11 @@
 
   function shownOld() {
     const squash = (s) => s.toLowerCase().replace(/\s+/g, '');
-    const q = squash($('dcQ').value), st = $('dcState').value, rg = $('dcRegion').value, sh = $('dcShow').value, ty = $('dcType').value;
+    const q = squash($('dcQ').value), st = $('dcState').value, rg = $('dcRegion').value, sh = $('dcShow').value;
     const blank = (v) => v === null || v === '';
     const val = (r) => (r[sort] instanceof Date ? +r[sort] : r[sort]);
     return rows
-      .filter((r) => (!st || r.state === st) && (!rg || r.region === rg) && (!sh || r.show === sh) && (!ty || r.type === ty) && (!q || squash(r.name + r.supplier + r.cms + r.dups.map((x) => x.name).join(' ') + r.pks.join(' ')).includes(q)))
+      .filter((r) => (!st || r.state === st) && (!rg || r.region === rg) && (!sh || r.show === sh) && (!q || squash(r.name + r.supplier + r.cms + r.dups.map((x) => x.name).join(' ') + r.pks.join(' ')).includes(q)))
       .sort((a, b) => {
         const x = val(a), y = val(b);
         if (blank(x) || blank(y)) return blank(x) - blank(y); // 빈 값은 늘 아래
@@ -179,7 +181,7 @@
     $('dcOldN').textContent = `${list.length}개 · 거래액 ${num(list.reduce((a, r) => a + r.gmv, 0))}원`;
     if (!list.length) { $('dcOld').innerHTML = '<div class="dc-empty">조건에 맞는 숙소가 없어요.</div>'; return; }
 
-    const H = [['name', '숙소명'], ['region', '지역'], ['supplier', '계약처'], ['type', '유형'], ['cms', '연동 CMS'], ['show', '노출'], ['state', '판매 상태'], ['gmv', `${year}년 거래액`, 1], ['n', '예약', 1],
+    const H = [['name', '숙소명'], ['region', '지역'], ['supplier', '계약처'], ['cms', '연동 CMS'], ['show', '노출'], ['state', '판매 상태'], ['gmv', `${year}년 거래액`, 1], ['n', '예약', 1],
       ['prev', prevLabel(), 1], ['diff', '증감', 1], ['pc', '판매 상품', 1], ['first', '첫 예약'], ['last', '마지막 예약']];
     const head = H.map(([k, l, r]) => {
       const on = sort === k;
@@ -191,7 +193,7 @@
       const diff = r.diff === null ? '-' : `${r.diff > 0 ? '+' : ''}${Math.round(r.diff * 100)}%`;
       let html = `<tr><td><button type="button" class="dc-name" data-pk="${r.pk}" aria-expanded="${on}">${esc(r.name)}</button> <small>${r.pk}${r.pks.length > 1 ? ` 외 ${r.pks.length - 1}` : ''}</small></td>`
         + `<td>${esc(r.region) || '-'}</td><td class="dc-sup" title="${esc(r.supplier)}">${esc(r.supplier) || '-'}</td>`
-        + `<td>${esc(r.type)}</td><td>${esc(r.cms) || '-'}</td><td>${r.show}</td><td><span class="dc-tag ${r.state}">${STATE[r.state]}</span></td><td class="r">${num(r.gmv)}</td><td class="r">${num(r.n)}</td>`
+        + `<td>${esc(r.cms) || '-'}</td><td>${r.show}</td><td><span class="dc-tag ${r.state}">${STATE[r.state]}</span></td><td class="r">${num(r.gmv)}</td><td class="r">${num(r.n)}</td>`
         + `<td class="r">${num(r.prev)}</td><td class="r">${diff}</td><td class="r">${r.pc}</td><td>${day(r.first)}</td><td>${day(r.last)}</td></tr>`;
       if (on) {
         const ps = prodsOf(r);
@@ -358,7 +360,7 @@
     if (n) n.focus();
   });
   $('dcQ').addEventListener('input', renderOld);
-  for (const id of ['dcState', 'dcShow', 'dcType']) $(id).addEventListener('change', renderOld);
+  for (const id of ['dcState', 'dcShow']) $(id).addEventListener('change', renderOld);
   $('dcRegion').addEventListener('change', renderOld);
   $('dcDupKind').addEventListener('change', renderDup);
   $('dcDupQ').addEventListener('input', renderDup);
@@ -401,7 +403,7 @@
     const day = (d) => (d ? iso(d) : '');
     add('요약', [
       ['직계약 현황', `${today()} 기준`], ['거래액 기준', `예약 생성일 ${year}년, ${FILTERS.includeCancelled ? '취소 포함' : '취소 제외'}`], [],
-      ['항목', '값'], ['기계약 숙소 ([특가], 중복 등록은 하나로)', rows.length], ['노출', shown()], ['비노출', rows.length - shown()], ['합친 중복 등록', rows.reduce((n, r) => n + r.dups.length, 0)], ['최근 판매 있음 (90일 안 예약)', countState('on')], ['최근 판매 없음', countState('slow')], ['판매 이력 없음', countState('none')],
+      ['항목', '값'], ['기계약 숙소 ([특가], 중복 등록은 하나로)', rows.length], ['노출', shown()], ['비노출', rows.length - shown()], ['뺀 중개 공급사 등록', cut], ['합친 중복 등록', rows.reduce((n, r) => n + r.dups.length, 0)], ['최근 판매 있음 (90일 안 예약)', countState('on')], ['최근 판매 없음', countState('slow')], ['판매 이력 없음', countState('none')],
       [`${year}년 직계약 거래액`, rows.reduce((a, r) => a + r.gmv, 0)], [`${year}년 전체 거래액`, total], [],
       ...(!opened ? [] : [['신규 계약 단계', '진행 숙소'], ...STEPS.map(([, l], i) => [l, box.items.filter((it) => live(it) && stepOf(it) === i).length]), [],
       [`${year}년 신규 계약 완료`, signedIn(year).length], [`${year}년 신규 계약 목표`, box.goals[year] ?? '']]),
@@ -411,9 +413,9 @@
       ...box.items.map((it) => [it.name, it.region, it.owner, STEPS[stepOf(it)][1], ...STEPS.map(([k]) => it.dates[k] || ''), it.status, it.memo]),
     ], [28, 12, 12, 16, 12, 16, 12, 12, 14, 12, 8, 40]);
     add('기계약', [
-      ['PK', '숙소명', '지역', '계약처', '유형', '연동 CMS', '노출', '판매 상태', `${year}년 거래액`, '예약 건수', `${prevLabel()} 거래액`, '증감(%)', '판매 상품 수', '첫 예약(2023년부터)', '마지막 예약', '합친 PK'],
-      ...all.map((r) => [r.pk, r.name, r.region, r.supplier, r.type, r.cms, r.show, STATE[r.state], r.gmv, r.n, r.prev, r.diff === null ? '' : Math.round(r.diff * 100), r.pc, day(r.first), day(r.last), r.pks.length > 1 ? r.pks.join(', ') : '']),
-    ], [9, 32, 14, 32, 8, 12, 9, 15, 16, 10, 20, 9, 12, 19, 12, 24]);
+      ['PK', '숙소명', '지역', '계약처', '연동 CMS', '노출', '판매 상태', `${year}년 거래액`, '예약 건수', `${prevLabel()} 거래액`, '증감(%)', '판매 상품 수', '첫 예약', '마지막 예약', '합친 PK'],
+      ...all.map((r) => [r.pk, r.name, r.region, r.supplier, r.cms, r.show, STATE[r.state], r.gmv, r.n, r.prev, r.diff === null ? '' : Math.round(r.diff * 100), r.pc, day(r.first), day(r.last), r.pks.length > 1 ? r.pks.join(', ') : '']),
+    ], [9, 32, 14, 32, 12, 9, 15, 16, 10, 20, 9, 12, 19, 12, 24]);
     add('기계약 상품별', [
       ['PK', '숙소명', '상품명', '예약 건수', `${year}년 거래액`],
       ...all.flatMap((r) => prodsOf(r).map(([p, v]) => [r.pk, r.name, p, v.n, v.gmv])),
