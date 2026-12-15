@@ -14,7 +14,7 @@
   ];
   const OTHER = new Set([92930, 92933, 30111]); // 주소만 같고 다른 숙소 (제주신화월드 메리어트관·서머셋)
   const STATE = { on: '최근 판매 있음', slow: '최근 판매 없음', none: '판매 이력 없음' };
-  const VENDOR = /아고다|agoda|온다|웹투어|호텔스토리|travelscape|expedia|익스피디아/i; // 같은 이름으로 들어오는 벤더 예약은 직계약 실적이 아님 ([특가] 로 팔린 건은 공급사와 상관없이 직계약)
+  const VENDOR = /아고다|agoda|온다|웹투어|호텔스토리|travelscape|expedia|익스피디아|떠나요|호텔엔조이|동무해피데이즈|플레이스엠|여행의 완성|쇼플레이스|플러스앤|이비즈네트웍스|플레이스토리/i; // 같은 이름으로 들어오는 벤더 예약은 직계약 실적이 아님 ([특가] 로 팔린 건은 공급사와 상관없이 직계약)
   const SPECIAL = /^\s*\[\s*특가/;
   const TYPE = { DIRECT_DEAL: '직계약', DIRECT_AGENCY: '대행사' };
   const $ = (id) => document.getElementById(id);

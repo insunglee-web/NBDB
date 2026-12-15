@@ -1061,7 +1061,7 @@ html{scroll-padding-top:calc(var(--headH, 68px) + 8px);}
       </div>
 
       <div class="section-title" style="margin-top:26px;"><span class="num">05</span>채널 분석</div>
-      <div class="footnote" style="margin-bottom:10px;">⚠ 원본 데이터에 명시적 '채널' 컬럼이 없어 <b>공급사명(T열) 기준으로 자동 추정</b>했습니다 (온다 포함→온다, 아고다 포함→아고다, 호텔스토리 포함→호텔스토리, Travelscape→익스피디아, 그 외 개별 숙소·리조트 운영사명→직계약 추정). 웹투어 / TL링크 / 산하CMS를 정확히 분리하려면 공급사-채널 매핑 마스터 시트 추가를 권장합니다(코드 상단 CHANNEL_OVERRIDES에 추가). 표 하단 합계 교차검증 문구로 집계 정합성을 확인할 수 있습니다.</div>
+      <div class="footnote" style="margin-bottom:10px;">⚠ 원본 데이터에 명시적 '채널' 컬럼이 없어 <b>공급사명(T열) 기준으로 자동 추정</b>했습니다 (온다 포함→온다, 아고다 포함→아고다, 호텔스토리 포함→호텔스토리, Travelscape→익스피디아, 웹투어→웹투어, 떠나요·호텔엔조이·동무해피데이즈·플레이스엠 등 중개 공급사→기타 중개사(단, [특가] 상품은 직계약), 그 외 개별 숙소·리조트 운영사명→직계약 추정). TL링크 / 산하CMS를 정확히 분리하려면 공급사-채널 매핑 마스터 시트 추가를 권장합니다(코드 상단 CHANNEL_OVERRIDES에 추가). 표 하단 합계 교차검증 문구로 집계 정합성을 확인할 수 있습니다.</div>
       <div class="grid2">
         <div class="card">
           <h3>채널별 거래액 비중</h3>
@@ -2466,7 +2466,9 @@ const CHANNEL_OVERRIDES = {
   // 'TL링크 거래처명': 'TL링크',
   // '산하CMS 거래처명': '산하CMS',
 };
-function classifyChannel(supplier){
+// 여러 숙소를 대신 파는 중개 공급사. [특가] 로 판 예약은 공급사와 상관없이 직계약(직계약 현황 탭과 같은 기준)
+const BROKERS = /웹투어|떠나요|호텔엔조이|동무해피데이즈|플레이스엠|여행의 완성|쇼플레이스|플러스앤|이비즈네트웍스|플레이스토리/;
+function classifyChannel(supplier, stay){
   const s = (supplier||'').toString().trim();
   if(!s) return '직계약';
   if(CHANNEL_OVERRIDES[s]) return CHANNEL_OVERRIDES[s];
@@ -2474,6 +2476,7 @@ function classifyChannel(supplier){
   if(s.includes('아고다') || /agoda/i.test(s)) return '아고다';
   if(s.includes('호텔스토리')) return '호텔스토리';
   if(/travelscape|expedia|익스피디아/i.test(s)) return '익스피디아'; // Travelscape, LLC = 익스피디아 계열 공급사
+  if(BROKERS.test(s) && !/^\s*\[\s*특가/.test(stay || '')) return s.includes('웹투어') ? '웹투어' : '기타 중개사';
   return '직계약';
 }
 const WEEKDAYS = ['일','월','화','수','목','금','토'];
@@ -2808,7 +2811,7 @@ function deriveRows(){
 
     return {created, checkin, checkout, cancelDate, price, nights, rooms, supplier, region1, product, stay, phone, pax, cancelled,
             profit, coupon, partner,
-            channel: classifyChannel(supplier),
+            channel: classifyChannel(supplier, stay),
             // 판매채널(어드민 예약 내역의 채널명 — 네이버스마트스토어 등), 상태, 예약번호
             salesCh: (col(row,'채널명')||'').toString().trim(), chFee: toNum(col(row,'채널 수수료')), chDeposit: toNum(col(row,'채널 입금금액')),
             status: (col(row,'진행상태')||'').toString().trim(), bookingNo: (col(row,'놀발 예약번호')||'').toString(), chOrder: (col(row,'채널 주문번호')||'').toString().trim()};
@@ -6833,7 +6836,7 @@ loadData();
 <script src="nss/import.js?v=20261214l"></script>
 <script src="nss/nss.js?v=20261214l"></script>
 <script src="smart/settle.js?v=20261210c"></script>
-<script src="direct/direct.js?v=20261215a"></script>
+<script src="direct/direct.js?v=20261215b"></script>
 <script>
 // 메뉴 묶음: 큰 메뉴(실적·판매 분석·가격·마케팅·제작·점검)를 누르면 그 안의 세부 탭만 보인다. 마지막에 본 탭을 기억.
 (() => {
