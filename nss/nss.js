@@ -2,7 +2,7 @@
 // 매칭 규칙은 match.js, 상품 페이지 읽기는 parse.js, 엑셀/CSV 검사는 import.js. 네이버는 자동 조회하지 않는다. 사용자가 올린 가격표와 복사한 상품 페이지(이 탭에서 Ctrl+V)에서 상품·가격만 읽어 서버(/api/nss)에 저장하고 모두 함께 본다.
 // 값이 없으면 추측하지 않고 비워 둔다.
 (() => {
-  const { STORES, ALIAS, norm, splitRoom, ownRows, isPage, parsePage, autoLink, roomKey, packKey, nearest, facilityFinder, pageItem } = window.NSS_PARSE;
+  const { STORES, ALIAS, norm, ownRows, isPage, parsePage, autoLink, nearest, facilityFinder, pageItem } = window.NSS_PARSE, G = window.NSS_GROUP;
   // ---------- 화면 ----------
   const $ = (id) => document.getElementById(id), KEY = 'nbdb-nss', BASE = 'https://price-scraper-iota.vercel.app/api/';
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -14,7 +14,7 @@
   const sellerOk = (o) => STORES.some(([n, s]) => n === o.store && s === o.shop), nameOf = (s) => (STORES.find(([, x]) => x === s) || [''])[0];
   const AHEAD = 5; // 몇 달 뒤까지 넘길 수 있나
   const IMP = window.NSS_IMPORT;
-  let has = new Set(), hist = null, draft = null, list = [], pick = null, ym = today().slice(0, 7), offers = [], ads = {}, links = {}, got = 0, err = '', all = false;
+  let has = new Set(), hist = null, draft = null, list = [], base = [], pick = null, ym = today().slice(0, 7), offers = [], ads = {}, links = {}, got = 0, err = '', all = false;
   const own = {}; // `${PK}|${달}` → { at, o: { 옵션: { 날짜: [가격, 남은 객실] } } } 또는 { wait } / { err }
 
   async function call(path, body) {
@@ -28,7 +28,7 @@
     offers = []; ads = {}; links = {}; has = new Set(j.stays || []); const last = new Map();
     for (const { stay: id0, t, id, v, at } of j.rows) {
       if (t === 'page') for (const [date, room, pack, sale, off, basis, got0, notes] of v.o) {
-        const o = { stay: id0, no: id.split('|')[0], name: v.name, store: nameOf(v.store), shop: v.shop, method: v.method || 'paste', date, room, pack, sale, off, soldOut: off === 1, basis: basis || '옵션가', at: got0 || at, notes: notes || '' };
+        const o = { stay: id0, no: id.split('|')[0], name: v.name, store: nameOf(v.store), shop: v.shop, method: v.method || 'paste', date, room, pack, sale, off, soldOut: off === 1, basis: basis || '옵션가', at: got0 || at, notes: notes || '' }; if (G.JUNK.test(o.room)) continue;
         const k = [o.stay, o.no, room, pack, date, o.basis].join('\t'), p = last.get(k); if (!p || o.at >= p.at) last.set(k, o); // 붙여넣기와 파일이 겹치면 최근 것
       }
       else if (t === 'ad') ads[id] = v; else if (t === 'link') links[`${id0}|${id}`] = v;
@@ -54,32 +54,42 @@
   const ownNames = () => [...new Set(Object.keys(own).filter((k) => k.startsWith(pick.id + '|')).flatMap((k) => Object.keys(own[k].o || {})))];
   function match(o, names) { // { to, status, confidence }
     const l = links[linkKey(o)]; if (l) return { to: l, status: '사람 확인', confidence: 1 };
-    const a = autoLink(pick.name, o, names);
-    if (a) return { to: a, status: '자동 확정', confidence: (ALIAS[pick.name] || []).some((re) => new RegExp(re.source).test(o.room)) ? 0.9 : 1 };
-    const n = nearest(pick.name, o, names); return { to: '', status: '검토 대기', confidence: n ? Math.round(n.score * 100) / 100 : 0, near: n && n.score >= 0.4 ? n.name : '' };
+    const q = G.place(pick.name, o, G.rooms(pick.name, names)), a = q.to || autoLink(pick.name, o, names);
+    if (a) return { to: a, status: '자동 확정', confidence: q.plain || (ALIAS[pick.name] || []).some((re) => new RegExp(re.source).test(o.room)) ? 0.9 : 1 };
+    const n = nearest(pick.name, o, names); return { to: '', status: '검토 대기', confidence: n ? Math.round(n.score * 100) / 100 : 0, near: n && n.score >= 0.4 ? n.name : '', room: q.group ? q.group.room : '' };
   }
   // 빨강·초록 비교에서 빼는 사유. 빈 글자면 비교 대상
   function why(o, linked) {
     if (o.soldOut) return '마감';
     if (adOf(o) !== '일반') return adOf(o) ? '광고 상품' : '광고 여부 확인 필요';
     if (!sellerOk(o)) return '판매처 확인 필요';
-    if (!linked) return '객실·패키지 확인 필요';
+    if (!linked) return '놀발에 같은 객실·패키지 없음';
     if (o.basis !== '옵션가') return o.basis === '확인 불가' ? '가격 기준 확인 불가' : o.basis;
     return o.off === 2 ? '판매 여부 확인 불가' : '';
   }
-  function blocks() { // 룸타입별 { room, pack, own, st: { 스토어: { 날짜: [가격들] } } }
-    const c = own[`${pick.id}|${ym}`] || {}, names = Object.keys(c.o || {}), known = ownNames(), days = new Set(daysOf(ym)), map = new Map();
-    for (const n of names) map.set(n, { ...splitRoom(n), own: c.o[n], linked: true, st: {} });
+  function blocks() { // 객실별 [{ room, keys, packs: [{ key, pack, own, linked, plain, st: { 스토어: { 날짜: [가격들] } } }] }]
+    const c = own[`${pick.id}|${ym}`] || {}, known = G.rooms(pick.name, ownNames()), days = new Set(daysOf(ym)), memo = new Map();
+    const list = known.map((g) => ({ room: g.room, keys: g.keys, own: true, packs: g.packs.map((x) => ({ ...x, own: (c.o || {})[x.name] || null, linked: true, st: {} })) }));
     for (const o of offers) {
       if (o.stay !== String(pick.id) || !days.has(o.date) || adOf(o) === '광고') continue;
-      const to = match(o, known).to, k = to || `?${roomKey(pick.name, o.room)}|${packKey(pick.name, o.pack)}`;
-      if (!map.has(k)) map.set(k, to ? { ...splitRoom(to), own: null, linked: true, st: {} } : { room: o.room || o.name, pack: o.pack, own: null, linked: false, st: {} });
-      const s = map.get(k).st, d = s[o.store] = s[o.store] || {}; (d[o.date] = d[o.date] || []).push(o);
+      const lk = linkKey(o);
+      if (!memo.has(lk)) {
+        const to = match(o, ownNames()).to, q = G.place(pick.name, o, known);
+        let g = to ? list.find((x) => x.packs.some((y) => y.name === to)) : q.group ? list[known.indexOf(q.group)] : list.find((x) => !x.own && G.sameRoom(x.keys, q.keys));
+        if (!g) list.push(g = { room: q.room || o.name, keys: q.keys, own: false, packs: [] });
+        let p = g.packs.find((y) => (to ? y.name === to : !y.name && y.key === q.key));
+        if (!p) g.packs.push(p = { key: q.key, pack: q.pack, own: null, linked: false, st: {} });
+        memo.set(lk, p);
+      }
+      const s = memo.get(lk).st, d = s[o.store] = s[o.store] || {}; (d[o.date] = d[o.date] || []).push(o);
     }
-    const low = (b) => Math.min(...Object.values(b.own || {}).map((v) => v[0] || 1e9), 1e9);
-    return [...map.values()].sort((a, b) => Object.keys(b.st).length - Object.keys(a.st).length || low(a) - low(b));
+    const low = (p) => Math.min(...Object.values(p.own || {}).map((v) => v[0] || 1e9), ...Object.values(p.st).flatMap((s) => Object.values(s).flat().map((o) => o.sale || 1e9)), 1e9);
+    const first = (p) => (p.key === G.ROOM_ONLY ? 0 : 1), n = (g) => g.packs.reduce((a, p) => a + Object.keys(p.st).length, 0);
+    for (const g of list) { g.packs = g.packs.filter((p) => p.own || Object.keys(p.st).length).sort((a, b) => first(a) - first(b) || low(a) - low(b)); g.n = n(g); g.low = Math.min(...g.packs.map(low), 1e9); }
+    return list.filter((g) => g.packs.length).sort((a, b) => !!b.n - !!a.n || a.low - b.low);
   }
-  const plain = (p) => p.replace(/\[([^\[\]]*)\]/g, '$1 ').trim();
+  // 놀발 이름에 패키지 표기가 없을 때: 스토어의 룸온리와 나란히 놓인 칸만 룸온리로 부른다
+  const packName = (p) => (p.plain && !Object.keys(p.st).length || !p.pack && !p.plain ? '패키지 표기 없음' : p.plain ? G.ROOM_ONLY : G.label(p.pack));
   const when = (at) => `${+at.slice(5, 7)}/${+at.slice(8, 10)} ${at.slice(11, 16)}`;
   const urlOf = (o) => `https://smartstore.naver.com/${esc(o.shop || 'main')}/products/${esc(o.no)}`;
   const HOW = { paste: '상품 페이지 붙여넣기', upload: '엑셀·CSV', extension: 'Chrome 확장프로그램', local_playwright: 'PC 자동 수집' }, SHORT = { 쿠폰적용가: '쿠폰가', '가격 기준 확인 불가': '기준 확인 불가', '판매 여부 확인 불가': '판매 확인 불가' };
@@ -91,9 +101,9 @@
     const T = $('nssTable'), F = $('nssFoot');
     if (!pick) { T.innerHTML = `<p class="nss-empty">${err ? esc(err) : '시설명을 검색해 주세요.'}</p>`; F.innerHTML = ''; manage(); return; }
     const c = own[`${pick.id}|${ym}`] || {}, days = daysOf(ym), bl = blocks(), here = offers.filter((o) => o.stay === String(pick.id) && o.date >= today() && adOf(o) !== '광고');
-    const comp = bl.filter((b) => Object.keys(b.st).length), show = all ? bl : bl.slice(0, Math.max(comp.length, 12)), out = {};
+    const comp = bl.filter((g) => g.n), show = all ? bl : bl.slice(0, Math.max(comp.length, 8)), out = {};
     let win = 0, lose = 0;
-    const body = show.map((b) => {
+    const part = (b) => {
       const lines = STORES.map(([n]) => [n, b.st[n]]).filter(([, r]) => r).map(([n, r]) => {
         const cells = days.map((d) => { // 비교되는 가격 → 나머지 순으로 하나를 크게, 쿠폰가는 작게 함께
           const l = (r[d] || []).map((o) => ({ o, no: why(o, b.linked) })); if (!l.length) return null;
@@ -106,14 +116,15 @@
       const mine = days.map((d) => (b.own && b.own[d]) || null), min = days.map((d, i) => Math.min(...lines.map((l) => (l.cells[i] && !l.cells[i].no ? l.cells[i].o.sale : 1e9))));
       const ownRow = days.map((d, i) => { const v = mine[i]; if (!v || !v[0]) return '<td class="na">·</td>'; if (!v[1]) return '<td class="na">마감</td>';
         if (min[i] < 1e9) { if (min[i] < v[0]) lose++; else win++; } return `<td class="${min[i] < 1e9 && v[0] <= min[i] ? 'best' : ''}">${won(v[0])}</td>`; }).join('');
-      return `<tbody><tr class="hd"><th scope="rowgroup">${esc(b.room)}${b.pack ? `<small>${esc(plain(b.pack))}</small>` : ''}</th>${days.map((d) => { const w = new Date(d + 'T00:00:00Z').getUTCDay(); return `<th scope="col" class="${w === 0 ? 'sun' : w === 6 ? 'sat' : ''}">${+d.slice(8)}<small>${'일월화수목금토'[w]}</small></th>`; }).join('')}</tr>
-        <tr class="me"><th scope="row">놀이의발견</th>${b.own ? ownRow : `<td class="na" colspan="${days.length}">${c.wait ? '불러오는 중…' : c.err ? '요금을 불러오지 못했어요' : b.linked ? '이 달 요금 없음' : '같은 객실 없음 · 검토 대기'}</td>`}</tr>
+      return `<tr class="pk"><th scope="rowgroup">${esc(packName(b))}</th><td colspan="${days.length}"></td></tr>
+        <tr class="me"><th scope="row">놀이의발견${b.plain && lines.length ? '<small>패키지 표기 없는 기본 옵션</small>' : ''}</th>${b.own ? ownRow : `<td class="na" colspan="${days.length}">${c.wait ? '불러오는 중…' : c.err ? '요금을 불러오지 못했어요' : b.linked ? '이 달 요금 없음' : '같은 패키지 없음'}</td>`}</tr>
         ${lines.map(({ n, cells, any, last }) => { const bad = /^(광고|판매처)/.test(why({ ...any, soldOut: false }, true)) ? why({ ...any, soldOut: false }, true) : '';
           return `<tr><th scope="row"><a href="${urlOf(any)}" target="_blank" rel="noopener noreferrer">${n}</a><small>${when(last)} 수집${bad ? ` · <b class="nss-need">${bad}</b>` : ''}</small></th>${cells.map((x, i) => { if (!x) return '<td class="na">·</td>'; const { o, no, cp } = x, v = mine[i];
             const tip = esc([`${o.name}`, `${o.basis} · ${o.at} 수집 · ${HOW[o.method]}`, no && `비교 제외: ${no}`, o.notes].filter(Boolean).join('\n'));
             if (o.soldOut) return `<td class="na" title="${tip}">마감</td>`;
-            return `<td class="${no ? 'ex' : v && v[0] && v[1] && o.sale < v[0] ? 'cheap' : ''}" title="${tip}">${won(o.sale)}${no && no !== bad && b.linked ? `<small>${SHORT[no] || no}</small>` : ''}${cp ? `<small>쿠폰 ${won(cp.sale)}</small>` : ''}</td>`; }).join('')}</tr>`; }).join('')}</tbody>`;
-    }).join('');
+            return `<td class="${no ? 'ex' : v && v[0] && v[1] && o.sale < v[0] ? 'cheap' : ''}" title="${tip}">${won(o.sale)}${no && no !== bad && b.linked ? `<small>${SHORT[no] || no}</small>` : ''}${cp ? `<small>쿠폰 ${won(cp.sale)}</small>` : ''}</td>`; }).join('')}</tr>`; }).join('')}`;
+    };
+    const body = show.map((g) => `<tbody><tr class="hd"><th scope="rowgroup">${esc(g.room)}</th>${days.map((d) => { const w = new Date(d + 'T00:00:00Z').getUTCDay(); return `<th scope="col" class="${w === 0 ? 'sun' : w === 6 ? 'sat' : ''}">${+d.slice(8)}<small>${'일월화수목금토'[w]}</small></th>`; }).join('')}</tr>${g.packs.map(part).join('')}</tbody>`).join('');
     const months = [...new Set(here.filter((o) => !o.soldOut).map((o) => o.date.slice(0, 7)))].sort().filter((m) => m !== ym && m <= addYm(now, AHEAD));
     $('nssSum').innerHTML = !got ? (err ? esc(err) : '불러오는 중…') : win + lose ? `비교한 ${win + lose}건 중 <b class="${lose ? 'nss-lose' : 'nss-win'}">${lose ? `${lose}건은 스토어가 더 싸요` : '더 싼 스토어는 없어요'}</b>`
       : `${+ym.slice(5)}월에는 비교할 수 있는 스토어 가격이 없어요.${months.map((m) => ` <button type="button" data-go="${m}">${+m.slice(5)}월 보기</button>`).join('')}`;
@@ -131,7 +142,7 @@
     $('nssSrc').innerHTML = src.length ? `<h4>${esc(pick.name)} 출처</h4><ul>${src.map((o) => { const mine = offers.filter((x) => x.no === o.no), ad = adOf(o);
       return `<li><div><b>${o.store}</b> <a href="${urlOf(o)}" target="_blank" rel="noopener noreferrer">${esc(o.name)}</a><small>가격 ${mine.length}개 · 마지막 수집 ${esc(mine.map((x) => x.at).sort().pop())} · ${HOW[o.method]}</small></div><span>${ad ? '' : '<b class="nss-need">광고 여부 확인 필요</b> '}${['일반', '광고'].map((v) => `<button type="button" data-ad="${v}" data-no="${esc(o.no)}" aria-pressed="${ad === v}">${v === '일반' ? '광고 아님' : '광고'}</button>`).join('')}</span></li>`; }).join('')}</ul>` : '';
     const wait = names.length ? [...new Map(offers.filter((o) => adOf(o) !== '광고').map((o) => [linkKey(o), o])).values()].map((o) => ({ o, m: match(o, names) })).filter((x) => !x.m.to) : [];
-    $('nssWait').innerHTML = wait.length ? `<h4>검토 대기 ${wait.length}개 <small>같은 객실·패키지인지 자동으로 확정하지 못한 옵션이에요. 맞는 놀발 객실을 고르면 비교에 들어가요.</small></h4><ul>${wait.slice(0, 60).map(({ o, m }) => `<li><div><b>${o.store}</b> ${esc(o.room)}<small>${o.pack ? esc(o.pack) : '패키지 확인 불가'}${m.near ? ` · 비슷한 객실: ${esc(m.near)} (일치도 ${Math.round(m.confidence * 100)}%)` : ''}</small></div><select data-link="${esc(linkKey(o))}" aria-label="${esc(o.room)}과 같은 놀발 객실"><option value="">놀발 객실 고르기</option>${names.map((n) => `<option>${esc(n)}</option>`).join('')}</select></li>`).join('')}</ul>` : '';
+    $('nssWait').innerHTML = wait.length ? `<h4>검토 대기 ${wait.length}개 <small>같은 객실·패키지인지 자동으로 확정하지 못한 옵션이에요. 맞는 놀발 객실을 고르면 비교에 들어가요.</small></h4><ul>${wait.slice(0, 60).map(({ o, m }) => `<li><div><b>${o.store}</b> ${esc(o.room)}<small>${o.pack ? esc(o.pack) : '패키지 확인 불가'}${m.room ? ` · 객실은 놀발 「${esc(m.room)}」와 묶었고, 같은 패키지를 찾지 못했어요` : m.near ? ` · 비슷한 객실: ${esc(m.near)} (일치도 ${Math.round(m.confidence * 100)}%)` : ''}</small></div><select data-link="${esc(linkKey(o))}" aria-label="${esc(o.room)}과 같은 놀발 객실"><option value="">놀발 객실 고르기</option>${names.map((n) => `<option>${esc(n)}</option>`).join('')}</select></li>`).join('')}</ul>` : '';
     history();
   }
   async function history() { // 수집할 때마다 쌓인 기록에서 이 달 변동
@@ -170,14 +181,14 @@
   async function openFile(f) {
     const P = $('nssPv'); draft = null; P.innerHTML = '<p>파일을 확인하는 중…</p>';
     try {
-      if (!list.length) list = (await call('nolbal-facilities')).facilities;
+      if (!list.length) await loadList();
       const r = IMP.check(await readFile(f), { facilities: list, now: clock() }); if (r.fatal) throw new Error(r.fatal);
       draft = { file: f.name, ...r, map: null }; preview();
       // 놀발 객실과 이어지는지: 파일에 나온 시설·달의 놀발 요금을 한 번에 하나씩 확인
       const d = draft, need = [...new Set(r.ok.map((x) => `${x.facility.id}|${x.date.slice(0, 7)}`))].filter((k) => daysOf(k.split('|')[1]).length).slice(0, 12), names = {};
       for (const k of need) { const [id, m] = k.split('|'), days = daysOf(m); if (!(own[k] && own[k].o)) { try { const o = {}; for (const x of ownRows('', await call(`nolbal-lowest?q=${id}&from=${days[0]}&to=${days[days.length - 1]}`), '')) (o[x.name] = o[x.name] || {})[x.date] = [x.sale, x.left]; own[k] = { at: Date.now(), o }; } catch (e) { /* 확인 못 한 시설은 그대로 표시 */ } } if (own[k] && own[k].o) names[id] = [...new Set([...(names[id] || []), ...Object.keys(own[k].o)])]; }
       if (draft !== d) return;
-      const m = new Map(); for (const x of r.ok) { const k = `${x.facility.name} · ${x.room}${x.pack ? ' / ' + x.pack : ''}`; if (m.has(k)) continue; const n = names[x.facility.id]; m.set(k, !n || !n.length ? '?' : links[`${x.facility.id}|${x.room}|${x.pack}`] || autoLink(x.facility.name, x, n)); }
+      const m = new Map(); for (const x of r.ok) { const k = `${x.facility.name} · ${x.room}${x.pack ? ' / ' + x.pack : ''}`; if (m.has(k)) continue; const n = names[x.facility.id]; m.set(k, !n || !n.length ? '?' : links[`${x.facility.id}|${x.room}|${x.pack}`] || G.place(x.facility.name, x, G.rooms(x.facility.name, n)).to || autoLink(x.facility.name, x, n)); }
       d.map = m; preview();
     } catch (e) { draft = null; P.innerHTML = `<p class="nss-need">${esc(e.message || '파일을 읽지 못했어요.')}</p>`; }
   }
@@ -205,7 +216,7 @@
     const other = !pick || pick.id !== f.id; pick = f; all = false; ym = m || today().slice(0, 7); $('nssQ').value = f.name; shut(); say('');
     try { localStorage.setItem(KEY, JSON.stringify({ id: f.id, name: f.name })); } catch (e) {}
     if (other) { offers = []; got = 0; hist = null; } render(); loadOwn();
-    try { await pull(); } catch (e) { err = e.message; } if (pick === f) render();
+    try { await pull(); } catch (e) { err = e.message; } if (pick === f) { render(); board(); }
   }
   const go = (m) => { ym = m; all = false; render(); if (pick) loadOwn(); };
 
@@ -214,8 +225,8 @@
   const shut = () => { $('nssHits').hidden = true; $('nssQ').setAttribute('aria-expanded', 'false'); $('nssQ').removeAttribute('aria-activedescendant'); cur = -1; };
   function search() {
     const q = norm($('nssQ').value);
-    hits = list.filter((f) => !q || norm(f.name).includes(q)).sort((a, b) => has.has(String(b.id)) - has.has(String(a.id)) || (norm(b.name).startsWith(q) - norm(a.name).startsWith(q)) || a.name.localeCompare(b.name, 'ko')).slice(0, 30);
-    $('nssHits').innerHTML = hits.map((f, i) => `<li role="option" id="nssH${i}" data-i="${i}" aria-selected="${i === cur}">${esc(f.name)}${has.has(String(f.id)) ? '<small>스토어 가격 있음</small>' : ''}</li>`).join('') || `<li class="no">${list.length ? '찾는 시설이 없어요' : '시설 목록을 불러오는 중…'}</li>`;
+    hits = list.filter((f) => !q || norm(f.name).includes(q)).sort((a, b) => has.has(String(b.id)) - has.has(String(a.id)) || (norm(b.name).startsWith(q) - norm(a.name).startsWith(q)) || a.name.localeCompare(b.name, 'ko'));
+    $('nssHits').innerHTML = hits.map((f, i) => `<li role="option" id="nssH${i}" data-i="${i}" aria-selected="${i === cur}">${esc(f.name)}${f.dup ? ` (${f.id})` : ''}${has.has(String(f.id)) ? '<small>스토어 가격 있음</small>' : ''}</li>`).join('') || `<li class="no">${list.length ? '찾는 시설이 없어요' : '시설 목록을 불러오는 중…'}</li>`;
     $('nssHits').hidden = false; $('nssQ').setAttribute('aria-expanded', 'true');
     if (cur >= 0) { $('nssQ').setAttribute('aria-activedescendant', 'nssH' + cur); $('nssH' + cur).scrollIntoView({ block: 'nearest' }); }
   }
@@ -236,6 +247,7 @@
     if (b.dataset.ad) { const no = b.dataset.no, v = b.dataset.ad; ads[no] = v; render(); keep({ t: 'ad', id: no, v }); return; }
     if (b.id === 'nssPut') return putFile(); if (b.id === 'nssDrop') { draft = null; $('nssPv').innerHTML = ''; return; }
     if (b.id === 'nssBad') return save(`네스스_오류행_${today().replace(/-/g, '')}.csv`, IMP.badCsv(draft.bad)); if (b.id === 'nssOut') return exportAll();
+    if (b.dataset.fac) { choose(list.find((f) => f.id === +b.dataset.fac)); $('nssQ').scrollIntoView({ block: 'center' }); return; }
     if (b.id === 'nssPrev') go(addYm(ym, -1)); else if (b.id === 'nssNext') go(addYm(ym, 1));
     else if (b.dataset.ym) go(addYm(today().slice(0, 7), +b.dataset.ym)); else if (b.dataset.go) go(b.dataset.go);
     else if (b.id === 'nssAll') { all = true; render(); } else if (b.id === 'nssRetry') loadOwn();
@@ -250,7 +262,7 @@
 
   // 복사한 스마트스토어 상품 페이지를 이 탭 아무 데서나 Ctrl+V
   async function add(html, text) {
-    const t = today(), r = parsePage(text, html, t), f = facilityFinder(list)(r.name, pick);
+    const t = today(), r = parsePage(text, html, t), f = facilityFinder(pick && !base.some((x) => x.id === pick.id) ? [...base, pick] : base)(r.name, pick);
     if (!f) return say(`「${r.name || '상품명 없음'}」이 어느 시설인지 알 수 없어요. 시설을 먼저 검색해 고른 뒤 다시 붙여넣어 주세요.`, true);
     const st = r.shop ? STORES.find(([, s]) => s === r.shop) : STORES.find(([n]) => norm(r.seller).includes(norm(n)));
     if (!st) return say(`지정한 8개 스토어의 상품이 아니에요 (${r.seller || r.shop || '판매처 확인 불가'}).`, true);
@@ -270,9 +282,25 @@
     else if (t.length > 300) { e.preventDefault(); say('스마트스토어 상품 페이지가 아니에요.', true); }
   });
 
+  // 시설 목록 = 놀발 [특가] 노출 시설 + 우리 스마트스토어에 올린 시설(nss/stays.json: [PK, 이름, 지역])
+  async function loadList() {
+    const [a, b] = await Promise.allSettled([call('nolbal-facilities'), fetch('nss/stays.json?v=20261215a').then((r) => r.json())]);
+    if (a.status === 'rejected' && b.status === 'rejected') throw a.reason;
+    base = a.status === 'fulfilled' ? a.value.facilities || [] : []; const more = b.status === 'fulfilled' ? b.value : [], area = new Map(more.map(([id, , r]) => [id, r])), ids = new Set(base.map((f) => f.id)), n = {};
+    list = [...base.map((f) => ({ ...f, area: area.get(f.id) || '' })), ...more.filter(([id]) => !ids.has(id)).map(([id, name, r]) => ({ id, name, area: r }))];
+    for (const f of list) n[norm(f.name)] = (n[norm(f.name)] || 0) + 1; for (const f of list) f.dup = n[norm(f.name)] > 1;
+    board();
+  }
+  function board() { // 시설을 지역별로 모두 펼쳐 놓는 칸
+    const g = new Map(), mine = list.filter((f) => has.has(String(f.id))); if (mine.length) g.set('스토어 가격 있음', mine);
+    for (const f of list.slice().sort((a, b) => !a.area - !b.area || a.area.localeCompare(b.area, 'ko') || a.name.localeCompare(b.name, 'ko'))) { const k = f.area || '그 밖의 [특가] 시설'; (g.get(k) || g.set(k, []).get(k)).push(f); }
+    $('nssAllN').textContent = list.length ? `${list.length}곳` : '';
+    $('nssBoard').innerHTML = [...g].map(([k, l]) => `<section><h4>${k} <small>${l.length}</small></h4><div>${l.map((f) => `<button type="button" data-fac="${f.id}" aria-pressed="${!!pick && pick.id === f.id}">${esc(f.name)}${f.dup ? ` <small>${f.id}</small>` : ''}</button>`).join('')}</div></section>`).join('');
+  }
+
   async function enter() { // 탭을 열 때마다 최신 내용
     if (Date.now() - got < 30000) return;
-    const j = list.length ? null : call('nolbal-facilities').then((x) => { list = x.facilities && x.facilities.length ? x.facilities : Object.values(x).find(Array.isArray) || []; });
+    const j = list.length ? null : loadList();
     const r = await Promise.allSettled([pull(), j]); hist = null; const no = r.find((x) => x.status === 'rejected'); if (no) err = no.reason.message;
     if (!pick) {
       let last = null; try { last = JSON.parse(localStorage.getItem(KEY)); } catch (e) {}

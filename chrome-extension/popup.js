@@ -39,10 +39,15 @@
     if (r.no !== m[2]) return stop('주소의 상품번호와 화면의 상품번호가 달라요. 새로고침한 뒤 다시 눌러 주세요.');
     if (r.kind === 'chosen') return stop('객실이 이미 선택되어 있어요. 새로고침한 뒤 객실을 고르지 않은 채 다시 눌러 주세요.');
     page = r; show();
-    try { list = (await call('nolbal-facilities')).facilities; } catch (e) { return stop('시설 목록을 불러오지 못했어요. ' + e.message); }
+    let base; try { list = base = (await call('nolbal-facilities')).facilities; } catch (e) { return stop('시설 목록을 불러오지 못했어요. ' + e.message); }
+    try { // 대시보드와 같은 시설 목록. 이름이 같은 시설은 번호를 붙이고, 자동 찾기는 [특가] 시설에서만 한다
+      const ids = new Set(base.map((f) => f.id)), more = (await (await fetch('https://insunglee-web.github.io/NBDB/nss/stays.json', { cache: 'no-cache' })).json()).filter(([id]) => !ids.has(id)).map(([id, name]) => ({ id, name })), used = new Set(base.map((f) => f.name));
+      for (const f of more) { if (used.has(f.name)) f.name += ` (${f.id})`; used.add(f.name); }
+      list = [...base, ...more];
+    } catch (e) { /* 못 받으면 [특가] 시설만 */ }
     $('facs').replaceChildren(...list.map((f) => Object.assign(document.createElement('option'), { value: f.name })));
     const last = localStorage.getItem('fac:' + r.no); // 이 상품을 전에 저장한 시설
-    const known = last && list.find((f) => String(f.id) === last), auto = known || P.facilityFinder(list)(r.name, null);
+    const known = last && list.find((f) => String(f.id) === last), auto = known || P.facilityFinder(base)(r.name, null);
     $('main').hidden = false; say('');
     $('fac').value = auto ? auto.name : '';
     await choose(auto, known ? '이 상품을 전에 저장한 시설이에요.' : auto ? '상품명으로 자동으로 찾았어요. 다르면 바꿔 주세요.' : '');
