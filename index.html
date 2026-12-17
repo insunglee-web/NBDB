@@ -466,6 +466,10 @@ body{background:var(--bg); font-size:14px; line-height:1.5; font-variant-numeric
 .filterbar{background:#fff; padding:14px 28px;}
 .fgroup label{font-size:12px; font-family:var(--body); text-transform:none; letter-spacing:0; font-weight:600;}
 .fgroup input[type="date"], .fgroup select, .ss-control{background:#fff; font-size:13.5px; padding:8px 11px; border-radius:8px;}
+#lwWrap{position:relative;} #lwPanel{width:100%; min-width:min(420px,calc(100vw - 32px)); max-width:none; padding:6px; z-index:90;} #lwHits{max-height:340px;} #lwHits .ss-option{white-space:normal;} #lwQ{width:100%; height:38px; padding:0 12px; border:1px solid #9AA6B5; border-radius:8px; background:var(--panel); color:var(--text); font:inherit; font-size:14px;} #lwQ:focus{outline:2px solid var(--teal); outline-offset:1px;}
+#lwSup{display:flex; flex-wrap:wrap; gap:6px;} #lwSup:not(:empty){padding:4px 4px 8px;} #lwSup button{padding:5px 10px; border:1px solid var(--line); border-radius:7px; background:var(--panel); color:var(--text); font:inherit; font-size:12.5px; cursor:pointer;} #lwSup button[aria-pressed=true]{background:var(--teal); border-color:var(--teal); color:#fff; font-weight:600;}
+#lwHits .ss-option{display:flex; justify-content:space-between; gap:12px; align-items:center;} #lwHits small{display:block; margin-top:2px; font-size:12px; color:var(--sub);} #lwHits .lw-k{flex:none; font-size:12px; font-weight:600; color:var(--sub);} #lwHits .lw-k.on{color:#0B6F65;} #lwHits [aria-selected=true]{background:#EAF6F3;}
+#lwNote{margin:0; font-size:12.5px; color:var(--sub);} #lwNote:not(:empty){padding:8px 6px;} .lw-days{display:flex; flex-wrap:wrap; gap:6px;} .lw-days a{padding:7px 11px; border:1px solid var(--line); border-radius:7px; color:var(--text); font-size:13px; text-decoration:none; font-variant-numeric:tabular-nums;} .lw-days a:hover{border-color:var(--teal);} .lw-days .sun{color:#B23A2E;} .lw-days .sat{color:#2C4FA8;}
 .ss-panel{background:#fff;}
 .ss-search{background:var(--panel-2); font-size:14px;}
 .ss-option{font-size:13.5px; padding:9px 12px;}
@@ -1234,26 +1238,25 @@ html{scroll-padding-top:calc(var(--headH, 68px) + 8px);}
     <div class="section" id="sec-lowest">
       <div class="section-title"><span class="num">11</span>최저가 상품 조회 (놀이의발견)</div>
       <div class="footnote" style="margin-bottom:14px;">
-        놀이의발견 숙소의 <b>요금/재고 관리</b> 데이터를 불러와, 입력한 기간의 일자별 최저가와 재고를 보여줍니다.
+        놀발에 노출 중인 숙소를 공급사와 상관없이 이름으로 찾습니다. <b>직계약 숙소</b>는 요금/재고 관리 데이터로 기간의 일자별 최저가와 재고를 보여줍니다.
+        <b>웹투어·온다 등 연동 숙소</b>는 어드민에 날짜별 요금이 없어, 놀발 페이지를 여는 버튼을 보여줍니다.
         <b>재고가 있으면서 기간 내 최저가</b>인 날짜를 <span style="color:var(--teal);">강조</span>합니다.
         (조회에 5~15초 걸릴 수 있습니다.)
       </div>
 
       <div class="card">
         <div class="goal-row" style="flex-wrap:wrap; align-items:flex-end;">
-          <div class="fgroup ss-wrap" id="ssWrap-lowestFacility" style="flex:1; min-width:260px;">
-            <label>숙소 (놀발 직계약건)</label>
-            <div class="ss-control" tabindex="0" onclick="toggleSearchSelect('lowestFacility')" onkeydown="if(event.key==='Enter')toggleSearchSelect('lowestFacility')">
-              <span class="ss-label" id="ss-label-lowestFacility">숙소를 선택하세요</span>
-              <span class="ss-arrow">▾</span>
-            </div>
-            <div class="ss-panel" id="ss-panel-lowestFacility">
-              <input type="text" class="ss-search" id="ss-search-lowestFacility" placeholder="숙소명 검색..." oninput="filterSearchSelect('lowestFacility')" onkeydown="handleSearchSelectKey(event,'lowestFacility')">
-              <div class="ss-options" id="ss-options-lowestFacility"></div>
+          <div class="fgroup ss-wrap" id="lwWrap" style="flex:1; min-width:260px;">
+            <label for="lwQ">숙소 (직계약 · 웹투어 · 온다 · 호텔스토리 등 전체)</label>
+            <input type="text" id="lwQ" role="combobox" aria-expanded="false" aria-controls="lwHits" aria-autocomplete="list" placeholder="숙소명 두 글자 이상" autocomplete="off">
+            <div class="ss-panel" id="lwPanel">
+              <div id="lwSup" role="group" aria-label="공급사로 거르기"></div>
+              <div class="ss-options" id="lwHits" role="listbox" aria-label="숙소"></div>
+              <p id="lwNote"></p>
             </div>
           </div>
           <div class="fgroup" style="min-width:130px;">
-            <label>목록에 없으면 PK 직접</label>
+            <label>또는 PK 직접</label>
             <input type="text" id="lowestPkManual" placeholder="예: 30439">
           </div>
           <div class="fgroup">
@@ -2544,7 +2547,7 @@ function populateFilterOptions(){
   SS_DATA.region = regions;
   renderSearchSelectOptions('supplier');
   renderSearchSelectOptions('region');
-  // competitorFacility / lowestFacility 는 놀발 API 목록으로 별도 채움 (cmpLoadFacilities / loadLowestFacilities)
+  // competitorFacility 는 놀발 API 목록으로 별도 채움 (loadNolbalFacilities)
   safeRun('initYearPrice', initYearPrice);
   wrap.dataset.populated = '1';
   // 패널 바깥 클릭 시 닫기 (한 번만 등록)
@@ -2560,13 +2563,12 @@ function populateFilterOptions(){
 }
 
 // ---- 검색 가능한 드롭다운(공급사/지역) ----
-const SS_DATA = { supplier: [], region: [], competitorFacility: [], lowestFacility: [], yearFacility: [] };
-const SS_ALL_LABEL = { supplier: '전체 공급사', region: '전체 지역' }; // competitorFacility/lowestFacility는 "전체" 옵션 없음(단일 시설 선택 전용)
-const SS_TYPES = ['supplier','region','competitorFacility','lowestFacility','yearFacility'];
+const SS_DATA = { supplier: [], region: [], competitorFacility: [], yearFacility: [] };
+const SS_ALL_LABEL = { supplier: '전체 공급사', region: '전체 지역' }; // competitorFacility는 "전체" 옵션 없음(단일 시설 선택 전용)
+const SS_TYPES = ['supplier','region','competitorFacility','yearFacility'];
 // 타입별로 값을 선택했을 때 무엇을 할지 (기본은 FILTERS[type] 갱신, competitorFacility는 별도 동작)
 const SS_ON_SELECT = {
   competitorFacility: (value)=>{ CMP_SELECTED_NAME = value; },
-  lowestFacility: (value)=>{ LOWEST_SELECTED_NAME = value; },
   yearFacility: (value)=>{ YP_FACILITY = value; renderYearPrice(); },
 };
 
@@ -4015,13 +4017,12 @@ function cmpRemarks(results, platforms){
   if (g && !g.value) g.value = iso(t2);
 })();
 
-// ── 놀발 직계약 숙소 목록 → 경쟁사가격/최저가상품 두 드롭다운을 한 번에 채움 ──
+// ── 놀발 직계약 숙소 목록 → 경쟁사가격 드롭다운을 채움 ──
 const FACILITIES_API = 'https://price-scraper-iota.vercel.app/api/nolbal-facilities';
 const NOLBAL_NAME_TO_PK = {};
 (async function loadNolbalFacilities(){
   const targets = [
     { ss: 'competitorFacility', fail: '목록 로드 실패 — PK/이름 직접 입력' },
-    { ss: 'lowestFacility',     fail: '목록 로드 실패 — PK 직접 입력' },
   ];
   let names = null;
   for (let attempt = 0; attempt < 3 && !names; attempt++){
@@ -4425,9 +4426,51 @@ function renderSortableTable(id, cols, rows, formatters){
 }
 
 // ---------------- 최저가 상품 조회 (놀이의발견 admin) ----------------
-// FACILITIES_API / NOLBAL_NAME_TO_PK / 숙소 드롭다운 로드는 경쟁사가격 블록에서 공유
+// 숙소는 공급사와 상관없이 어드민에서 이름으로 찾는다 (FACILITIES_API?find=)
 const LOWEST_API = 'https://price-scraper-iota.vercel.app/api/nolbal-lowest';
-let LOWEST_SELECTED_NAME = '';
+let LW_PICK = null;
+(function lowestSearch(){
+  const $ = id => document.getElementById(id), box = $('lwQ'), panel = $('lwPanel'), list = $('lwHits'), memo = new Map();
+  let timer = 0, turn = 0, data = null, sup = '', cur = -1, hits = [];
+  const KIND = ['직계약','웹투어','온다','호텔스토리','아고다','기타'];
+  const kindOf = x => x.type === 'DIRECT_DEAL' ? '직계약' : KIND.slice(1, 5).find(k => x.vendor.includes(k)) || '기타';
+  const open = on => { panel.classList.toggle('open', on); box.setAttribute('aria-expanded', String(on)); if(!on){ cur = -1; box.removeAttribute('aria-activedescendant'); } };
+  const note = (t, bad) => { $('lwNote').textContent = t; $('lwNote').style.color = bad ? 'var(--coral)' : ''; };
+  function draw(){
+    const all = data ? data.items : [], n = {};
+    all.forEach(x => n[kindOf(x)] = (n[kindOf(x)] || 0) + 1);
+    if(sup && !n[sup]) sup = '';
+    $('lwSup').innerHTML = all.length ? ['', ...KIND.filter(k => n[k])].map(k => `<button type="button" data-sup="${k}" aria-pressed="${sup === k}">${k || '전체'} ${k ? n[k] : all.length}</button>`).join('') : '';
+    hits = all.filter(x => !sup || kindOf(x) === sup).sort((a, b) => KIND.indexOf(kindOf(a)) - KIND.indexOf(kindOf(b)) || a.name.localeCompare(b.name, 'ko'));
+    list.innerHTML = hits.map((x, i) => `<div class="ss-option" role="option" id="lwO${i}" data-i="${i}" aria-selected="${i === cur}"><span>${escapeHtml(x.name)}<small>${escapeHtml(x.address)}</small></span><b class="lw-k${x.hasRoom ? ' on' : ''}">${kindOf(x) === '기타' ? escapeHtml(x.vendor) : kindOf(x)}</b></div>`).join('');
+    if(data) note(!all.length ? (data.read < data.total ? `먼저 확인한 ${fmtNum(data.read)}곳에는 없어요. 이름을 더 자세히 입력해 주세요.` : '노출 중인 숙소 중에 없어요.') : data.read < data.total ? `${fmtNum(data.total)}곳 중 ${fmtNum(data.read)}곳까지만 확인했어요. 이름을 더 자세히 입력하면 빠짐없이 찾아요.` : '');
+  }
+  async function find(){
+    const q = box.value.trim().replace(/\s+/g, ' '), my = ++turn;
+    if(q.length < 2){ data = null; draw(); note('숙소명을 두 글자 이상 입력해 주세요.'); return; }
+    cur = -1;
+    if(memo.has(q)){ data = memo.get(q); draw(); return; }
+    data = null; draw(); note('찾는 중…');
+    try{
+      const j = await (await fetch(`${FACILITIES_API}?find=${encodeURIComponent(q)}`)).json();
+      if(my !== turn) return;
+      if(!j.ok) throw new Error(j.error || '찾지 못했어요.');
+      memo.set(q, j); data = j; draw();
+    }catch(e){ if(my === turn) note('검색하지 못했어요. ' + e.message, true); }
+  }
+  function pick(x){ LW_PICK = x; box.value = x.name; $('lowestPkManual').value = ''; open(false); runLowest(); }
+  box.addEventListener('input', () => { LW_PICK = null; sup = ''; open(true); clearTimeout(timer); turn++; timer = setTimeout(find, 500); });
+  box.addEventListener('focus', () => { box.select(); if(data && data.items.length) open(true); });
+  box.addEventListener('keydown', e => {
+    if(e.isComposing) return;
+    if(e.key === 'Escape') open(false);
+    else if(e.key === 'Enter'){ e.preventDefault(); if(cur >= 0 && hits[cur]) pick(hits[cur]); else if(LW_PICK) runLowest(); else { open(true); clearTimeout(timer); find(); } }
+    else if((e.key === 'ArrowDown' || e.key === 'ArrowUp') && hits.length){ e.preventDefault(); open(true); cur = (cur + (e.key === 'ArrowDown' ? 1 : -1) + hits.length) % hits.length; [...list.children].forEach((x, i) => x.setAttribute('aria-selected', String(i === cur))); box.setAttribute('aria-activedescendant', 'lwO' + cur); $('lwO' + cur).scrollIntoView({ block: 'nearest' }); }
+  });
+  panel.addEventListener('pointerdown', e => e.preventDefault());
+  panel.addEventListener('click', e => { const b = e.target.closest('[data-sup]'), o = e.target.closest('[data-i]'); if(b){ sup = b.dataset.sup; cur = -1; draw(); } else if(o) pick(hits[+o.dataset.i]); });
+  box.addEventListener('blur', () => open(false));
+})();
 
 (function initLowestDates(){
   const t = new Date();
@@ -4447,7 +4490,7 @@ function lwWeekdayColor(wd){
 
 async function runLowest(){
   const manual = document.getElementById('lowestPkManual').value.trim();
-  const q = manual || NOLBAL_NAME_TO_PK[LOWEST_SELECTED_NAME] || LOWEST_SELECTED_NAME || '';
+  const pick = manual ? null : LW_PICK, q = manual || (pick ? String(pick.id) : '');
   const from = document.getElementById('lowestFrom').value;
   const to = document.getElementById('lowestTo').value;
   const statusEl = document.getElementById('lowestStatus');
@@ -4455,18 +4498,20 @@ async function runLowest(){
   const outEl = document.getElementById('lowestResult');
   const btn = document.getElementById('lowestBtn');
 
-  if (!q){ statusEl.textContent = '⚠ 숙소를 드롭다운에서 선택하거나 PK를 입력하세요.'; return; }
+  if (!q){ statusEl.textContent = '⚠ 숙소명을 검색해 목록에서 고르거나 PK를 입력하세요.'; return; }
   if (!from || !to){ statusEl.textContent = '⚠ 시작일과 종료일을 입력하세요.'; return; }
 
+  sumEl.innerHTML = ''; outEl.innerHTML = '';
+  if(pick && !pick.hasRoom){ statusEl.textContent = ''; outEl.innerHTML = lowestLinked(pick.id, pick.name, pick.vendor, from, to); return; }
   btn.disabled = true;
   statusEl.textContent = '조회 중… (5~15초)';
-  sumEl.innerHTML = ''; outEl.innerHTML = '';
 
   try{
     const url = LOWEST_API + '?q=' + encodeURIComponent(q) + '&from=' + from + '&to=' + to;
     const r = await fetch(url);
     const j = await r.json();
     if (!j.ok) throw new Error(j.error || '조회 실패');
+    if(!(j.days || []).length){ statusEl.textContent = ''; outEl.innerHTML = lowestLinked(j.accommodation.id, j.accommodation.name, '', from, to); return; }
     renderLowest(j);
     statusEl.textContent = `"${j.accommodation.name}" (PK ${j.accommodation.id}) · ${j.from} ~ ${j.to} 조회 완료`;
   }catch(err){
@@ -4474,6 +4519,16 @@ async function runLowest(){
   }finally{
     btn.disabled = false;
   }
+}
+
+// 어드민에 날짜별 요금이 없는 숙소: 놀발 페이지로 연결
+function lowestLinked(id, name, vendor, from, to){
+  const next = d => { const x = new Date(d + 'T00:00:00Z'); x.setUTCDate(x.getUTCDate() + 1); return x.toISOString().slice(0,10); };
+  const days = []; for(let d = from; d <= to && days.length < 31; d = next(d)) days.push(d);
+  const url = d => `https://nolbal.com/stay/detail/${encodeURIComponent(id)}?checkIn=${d}&checkOut=${next(d)}&adults=2`;
+  return `<div class="card"><h3>${escapeHtml(name)}</h3>
+    <p style="margin:6px 0 12px; font-size:13.5px; line-height:1.6;">${vendor ? escapeHtml(vendor) + ' 연동 숙소라 ' : ''}어드민에서 날짜별 요금을 받을 수 없어요. 체크인 날짜를 누르면 놀발 페이지에서 1박(성인 2명) 요금을 볼 수 있어요.</p>
+    <div class="lw-days">${days.map(d => { const w = new Date(d + 'T00:00:00Z').getUTCDay(); return `<a href="${url(d)}" target="_blank" rel="noopener" class="${w === 0 ? 'sun' : w === 6 ? 'sat' : ''}">${+d.slice(5,7)}/${+d.slice(8)} ${'일월화수목금토'[w]}</a>`; }).join('')}</div></div>`;
 }
 
 function renderLowest(j){
@@ -4517,7 +4572,7 @@ function renderLowest(j){
       ? 'background:rgba(47,211,196,0.10);'
       : so ? 'opacity:0.55;' : '';
     return `<tr class="lw-row" data-date="${d.date}" style="${rowStyle} cursor:pointer;">
-      <td>${fmtMd(d.date)} <span style="${lwWeekdayColor(d.weekday)}">${d.weekday||''}</span>${d.holiday?' <span style="color:var(--coral);">·'+escapeHtml(d.holiday)+'</span>':''}</td>
+      <td>${fmtMd(d.date)} <span style="${lwWeekdayColor(d.weekday)}">${d.weekday||''}</span>${d.holiday?' <span style="color:var(--coral);">·'+escapeHtml(d.holiday.name || d.holiday)+'</span>':''}</td>
       <td style="font-weight:600;">${d.lowestPrice != null ? fmtWonShort(d.lowestPrice)+'원' : '—'}</td>
       <td style="color:var(--sub);">${escapeHtml(d.lowestRoom || '')}</td>
       <td>${d.hasInventory ? d.availableCount+'실' : '<span style="color:var(--coral);">0</span>'}</td>
