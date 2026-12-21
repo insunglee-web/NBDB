@@ -2696,11 +2696,13 @@ function renderSmart(){
   const first = all.reduce((m,d) => (!m || d.created < m) ? d.created : m, null);
   el('smNote').textContent = first ? `${ymd(first)} 첫 주문부터 · 전체 ${all.length}건` : '';
   const gmv = sum(net, d => d.price), fee = sum(net, d => d.profit), ch = sum(net, d => d.chFee), dep = sum(net, d => d.chDeposit);
+  // 취소 주문은 수수료가 0원이라 비율은 늘 취소를 뺀 거래액으로 계산한다
+  const kept = sum(net.filter(d => !d.cancelled), d => d.price), of = inc ? '취소 뺀 거래액의' : '거래액의';
   const cards = [
     [inc ? '주문(취소 포함)' : '주문(취소 제외)', net.length + '건', `전체 ${rows.length}건 · 취소 ${rows.filter(d => d.cancelled).length}건`],
     ['거래액', won(gmv) + '원', net.length ? `객단가 ${won(gmv/net.length)}원` : ''],
-    ['놀발 수수료(매출)', won(fee) + '원', gmv ? `거래액의 ${(fee/gmv*100).toFixed(1)}%` : ''],
-    ['네이버 수수료', won(ch) + '원', gmv ? `거래액의 ${(ch/gmv*100).toFixed(2)}%` : ''],
+    ['놀발 수수료(매출)', won(fee) + '원', kept ? `${of} ${(fee/kept*100).toFixed(1)}%` : ''],
+    ['네이버 수수료', won(ch) + '원', kept ? `${of} ${(ch/kept*100).toFixed(2)}%` : ''],
     ['네이버 입금액', won(dep) + '원', ''],
     ['박수', sum(net, d => d.nights) + '박', ''],
   ];
