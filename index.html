@@ -3668,8 +3668,7 @@ let KPI_FC_SRC = null, KPI_FC_LOAD = null, KPI_FC = null;
 function kpiForecastLoad(){
   if(!KPI_FC_LOAD) KPI_FC_LOAD = Promise.all([
     fetch('https://price-scraper-iota.vercel.app/api/promotions').then((r) => r.json()).then((j) => { if(!j.ok) throw new Error(j.error || '프로모션 일정을 못 읽었어요'); return j.items; }),
-    fetch(FACILITIES_API).then((r) => r.json()).then((j) => Object.fromEntries((j.facilities || []).map((f) => [String(f.id), f.name]))).catch(() => ({})),
-  ]).then(([promos, pkNames]) => { KPI_FC_SRC = { promos, pkNames }; }).catch((e) => { KPI_FC_LOAD = null; throw e; });
+  ]).then(async ([promos]) => { const pkNames = await stayNames(promos.map((p) => p.pk)).catch(() => ({})); KPI_FC_SRC = { promos, pkNames }; }).catch((e) => { KPI_FC_LOAD = null; throw e; });
   return KPI_FC_LOAD;
 }
 function kpiForecastRender(o, p, y, now, asOf){
@@ -4019,6 +4018,28 @@ function cmpRemarks(results, platforms){
 
 // ── 놀발 직계약 숙소 목록 → 경쟁사가격 드롭다운을 채움 ──
 const FACILITIES_API = 'https://price-scraper-iota.vercel.app/api/nolbal-facilities';
+// PK → 숙소명 (거래액 연결용). [특가] 숙소는 노출·비노출 모두 한 번에, 웹투어·온다 등 나머지는 PK 로 묻는다.
+// STAY_VENDOR: 연동(OTA) 숙소의 공급사. 이름이 같은 다른 공급사 예약이 섞이지 않게 거래액 계산에서 쓴다
+const STAY_NAME = {}, STAY_VENDOR = {}, STAY_ASKED = new Set();
+let STAY_BASE = null;
+async function stayNames(pks){
+  STAY_BASE = STAY_BASE || fetch(FACILITIES_API + '?scope=special').then(r => r.json()).then(j => {
+    if(!j.ok || !(j.facilities || []).length) throw new Error(j.error || '숙소 목록을 받지 못했어요.');
+    for(const f of j.facilities) STAY_NAME[String(f.id)] = f.name;
+  }).catch(e => { STAY_BASE = null; throw e; });
+  await STAY_BASE;
+  const need = [...new Set(pks.flatMap(p => String(p || '').split(/[,\s]+/)))].filter(k => /^\d+$/.test(k) && !STAY_NAME[k] && !STAY_ASKED.has(k));
+  for(let i = 0; i < need.length; i += 20){
+    const part = need.slice(i, i + 20);
+    try{
+      const j = await (await fetch(FACILITIES_API + '?pks=' + part.join(','))).json();
+      if(!j.ok) throw new Error(j.error);
+      part.filter(k => !(j.failed || []).includes(k)).forEach(k => STAY_ASKED.add(k));
+      for(const x of j.items || []){ STAY_NAME[String(x.id)] = x.name; if(x.type === 'OTA') STAY_VENDOR[String(x.id)] = x.vendor; }
+    }catch(e){ console.warn('[대시보드] 숙소명 조회 실패:', e); }
+  }
+  return STAY_NAME;
+}
 const NOLBAL_NAME_TO_PK = {};
 (async function loadNolbalFacilities(){
   const targets = [
@@ -4973,30 +4994,33 @@ loadData();
   });
 
   // ---------- 기간 거래액 (판매내역 DERIVED 기준: PK → 놀발 숙소명 → 판매내역 숙소명, 예약 생성일이 프로모션 기간 안, 취소 건 포함한 전체 결제) ----------
-  let pkNames = null, pkLoading = false;
+  let pkNames = null, pkLoading = false, pkTried = '';
+  const pkList = (v) => String(v || '').split(/[,\s]+/).filter(Boolean);
   async function loadPkNames() {
-    if (pkNames || pkLoading) return;
-    pkLoading = true;
-    try {
-      const j = await (await fetch(FACILITIES_API)).json();
-      pkNames = {};
-      for (const f of j.facilities || []) pkNames[String(f.id)] = f.name;
-      render();
-    } catch (e) { pkNames = {}; } finally { pkLoading = false; }
+    const all = [...new Set(items.flatMap((x) => pkList(x.pk)))].sort().join(',');
+    if (pkLoading || pkTried === all) return; // 새 PK 를 넣었을 때만 다시 묻는다
+    pkLoading = true; pkTried = all;
+    try { pkNames = await stayNames(all.split(',')); } catch (e) { pkNames = pkNames || {}; } finally { pkLoading = false; }
+    render();
+  }
+  // PK 들의 숙소와 맞는 예약인지. 웹투어·온다 등 연동 숙소는 공급사까지 같아야 한다
+  function stayMatcher(pks) {
+    const l = pks.filter((k) => pkNames[k]).map((k) => ({ key: facKey(pkNames[k]), vendor: STAY_VENDOR[k] || '' }));
+    return (d, k = facKey(d.stay)) => l.some((x) => x.key === k && (!x.vendor || x.vendor === d.supplier));
   }
   const facKey = (n) => ypFacilityName(n).toLowerCase().replace(/[\s()\[\]{}·.,\/_\-]/g, '');
   function gmvFor(it) {
     if (!it.pk || !it.start) return null;
     if (!pkNames) return { wait: true };
-    const names = it.pk.split(/[,\s]+/).filter(Boolean).map((k) => pkNames[k]).filter(Boolean);
+    const names = pkList(it.pk).map((k) => pkNames[k]).filter(Boolean);
     if (!names.length) return { miss: true };
     if (typeof DERIVED === 'undefined' || !DERIVED.length) return { noData: true };
-    const keys = new Set(names.map(facKey));
+    const hit = stayMatcher(pkList(it.pk));
     const from = parse(it.start), to = new Date(parse(it.end || it.start).getTime() + 864e5);
     let gmv = 0, n = 0, nights = 0, cancelGmv = 0, cancelN = 0;
     for (const d of DERIVED) {
       if (d.created < from || d.created >= to) continue;
-      if (!keys.has(facKey(d.stay))) continue;
+      if (!hit(d)) continue;
       gmv += d.price; n++; nights += d.nights || 0;
       if (d.cancelled) { cancelGmv += d.price; cancelN++; }
     }
@@ -5010,19 +5034,19 @@ loadData();
     if (typeof DERIVED === 'undefined' || !DERIVED.length) return null;
     const ranges = []; let noPk = 0;
     for (const it of list) {
-      const names = String(it.pk || '').split(/[,\s]+/).filter(Boolean).map((k) => pkNames[k]).filter(Boolean);
+      const names = pkList(it.pk).map((k) => pkNames[k]).filter(Boolean);
       if (!names.length || !it.start) { noPk++; continue; }
       const from = parse(it.start > mStart ? it.start : mStart);
       const end = it.end || it.start;
       const to = new Date(parse(end < mEnd ? end : mEnd).getTime() + 864e5);
-      ranges.push({ keys: new Set(names.map(facKey)), from, to });
+      ranges.push({ hit: stayMatcher(pkList(it.pk)), from, to });
     }
     const inc = !!(typeof FILTERS !== 'undefined' && FILTERS.includeCancelled);
     let gmv = 0, n = 0, nights = 0;
     for (const d of DERIVED) {
       if (!inc && d.cancelled) continue;
       const k = facKey(d.stay);
-      if (ranges.some((r) => d.created >= r.from && d.created < r.to && r.keys.has(k))) { gmv += d.price; n++; nights += d.nights || 0; }
+      if (ranges.some((r) => d.created >= r.from && d.created < r.to && r.hit(d, k))) { gmv += d.price; n++; nights += d.nights || 0; }
     }
     return { gmv, n, nights, noPk };
   }
@@ -5078,7 +5102,7 @@ loadData();
     $('pmTabMonth').setAttribute('aria-selected', mode === 'month' ? 'true' : 'false');
     $('pmTabList').setAttribute('aria-selected', mode === 'list' ? 'true' : 'false');
     $('pmOnlyConfirmed').setAttribute('aria-pressed', onlyConfirmed ? 'true' : 'false');
-    if (loaded && !pkNames) loadPkNames();
+    if (loaded) loadPkNames();
     $('pmMonthNav').hidden = mode === 'list';
     $('pmListTools').hidden = mode !== 'list';
     $('pmGrid').classList.toggle('as-list', mode === 'list');
@@ -5935,11 +5959,7 @@ loadData();
   });
 
   async function names(pk){
-    if (!pkNames) {
-      const j = await (await fetch(FACILITIES_API)).json();
-      pkNames = {};
-      for (const f of j.facilities || []) pkNames[String(f.id)] = f.name;
-    }
+    pkNames = await stayNames([pk]);
     return pkNames[pk] || null;
   }
 
