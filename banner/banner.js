@@ -9,8 +9,8 @@
   // 선택·슬라이더와 기본값
   const OPTS = { bnDesign: 'photo', bnStyle: 'veil', bnPal: 'cream', bnLogo: 'dark', bnLay: 'fade', bnAlign: 'left', bnDim: '60' };
   // 사진형 레이아웃·색 — 새 숙소마다 돌려 가며 시작해 배너가 매번 같아 보이지 않게 한다
-  const STYLES = { veil: '사진 위 글자', split: '반반', frame: '액자', center: '가운데 정렬', card: '떠 있는 카드', arch: '아치 창' };
-  const PANEL = ['split', 'frame', 'card', 'arch']; // 색 판을 쓰는 레이아웃
+  const STYLES = { veil: '사진 위 글자', split: '반반', frame: '액자', center: '가운데 정렬', card: '떠 있는 카드', arch: '아치 창', post: '엽서' };
+  const PANEL = ['split', 'frame', 'card', 'arch', 'post']; // 색 판을 쓰는 레이아웃
   const PALS = {
     cream: { n: '크림', bg: '#F5ECDD', ink: '#2A2118', en: '#A0703F', em: '#D2452B', bdbg: '#2A2118', bdink: '#fff', light: 1 },
     sky: { n: '하늘', bg: '#DDEBF6', ink: '#11304F', en: '#3F6E9A', em: '#1E5FD0', bdbg: '#1E5FD0', bdink: '#fff', light: 1 },
@@ -18,11 +18,12 @@
     forest: { n: '숲', bg: '#1E4636', ink: '#fff', en: '#E6D3A3', em: '#FFD466', bdbg: '#FFD466', bdink: '#1E4636' },
     navy: { n: '밤', bg: '#17233F', ink: '#fff', en: '#C7D2EE', em: '#FFC24D', bdbg: 'linear-gradient(90deg,#FF4F4F,#FF1468)', bdink: '#fff' },
     wine: { n: '와인', bg: '#470F1F', ink: '#FFF6EE', en: '#EBC7AE', em: '#FFC3A0', bdbg: '#FBE6D6', bdink: '#470F1F' },
+    citrus: { n: '귤', bg: '#FFC95E', ink: '#38200A', en: '#874009', em: '#B92C06', bdbg: '#1F5137', bdink: '#fff', light: 1 },
   };
   const ST = Object.keys(STYLES), PK_ = Object.keys(PALS);
   const style = () => $('bnStyle').value, pal = () => PALS[$('bnPal').value] || PALS.cream;
   const usesPal = () => PANEL.includes(style());
-  function nextCombo() { // 지난번 다음 조합 (6×6 을 고르게 돈다)
+  function nextCombo() { // 지난번 다음 조합 (7×7 을 고르게 돈다)
     let n = 0; try { n = +localStorage.getItem('nbdb-banner-rot') || 0; localStorage.setItem('nbdb-banner-rot', n + 1); } catch (e) {}
     return { bnStyle: ST[n % ST.length], bnPal: PK_[(n * 2 + Math.floor(n / ST.length)) % PK_.length] };
   }
@@ -195,7 +196,7 @@
     const [W, H] = SIZE[kind], pc = kind === 'pc', ph = isPhoto(), iw = img.naturalWidth, ih = img.naturalHeight;
     const veil = ph && style() === 'veil';
     const box = !ph ? (pc ? [1040, 0, 880, 400] : [0, 0, 750, 236]) : veil ? (pc && $('bnLay').value === 'fade' ? [760, 0, 1160, 400] : [0, 0, W, H])
-      : ({ split: pc ? [820, 0, 1100, 400] : [0, 0, 750, 280], frame: pc ? [960, 40, 620, 320] : [40, 32, 670, 250], arch: pc ? [942, 32, 658, 368] : [40, 26, 670, 264] }[style()] || [0, 0, W, H]);
+      : ({ split: pc ? [820, 0, 1100, 400] : [0, 0, 750, 280], frame: pc ? [960, 40, 620, 320] : [40, 32, 670, 250], arch: pc ? [942, 32, 658, 368] : [40, 26, 670, 264], post: pc ? [356, 58, 556, 284] : [54, 46, 500, 214] }[style()] || [0, 0, W, H]);
     const base = Math.max(box[2] / iw, box[3] / ih); // 100% = 칸을 꽉 채우는 크기
     const least = !veil ? base : pc ? H / ih : W / iw;
     const min = Math.ceil((least / base) * 100 - 1e-6);
@@ -260,7 +261,7 @@
     } else { L.up = 0; if (usesPal() && isPhoto()) { g.fillStyle = pal().bg; g.fillRect(0, 0, W, H); } }
     g.drawImage(L.c, 0, 0, W, H);
   }
-  // 사진 위 글자 외의 레이아웃: 색 판·사진 카드·가운데 테두리·아치 창·떠 있는 카드
+  // 사진 위 글자 외의 레이아웃: 색 판·사진 카드·가운데 테두리·아치 창·엽서·떠 있는 카드
   function paintStyle(g, kind, p) {
     const [W, H] = SIZE[kind], pc = kind === 'pc', P = pal(), dim = +$('bnDim').value / 100, st = style();
     const photo = (clip) => { g.save(); g.beginPath(); clip(); g.clip(); g.drawImage(img, p.x, p.y, p.dw, p.dh); g.restore(); };
@@ -285,6 +286,29 @@
       g.fillStyle = P.bg; g.fillRect(0, 0, W, H);
       const [x, y, w, h] = p.box, gap = 14, aw = (w - gap * 2) / 3, low = pc ? 34 : 22;
       photo(() => [low, 0, low].forEach((d, i) => g.roundRect(x + i * (aw + gap), y + d, aw, h - d, [aw / 2, aw / 2, 0, 0])));
+    } else if (st === 'post') { // 항공우편 엽서: 위아래 빗금 띠 + 기울어진 우표 사진 + 소인 (PC는 글자가 오른쪽)
+      g.fillStyle = P.bg; g.fillRect(0, 0, W, H);
+      const t = pc ? 14 : 12, step = 44;
+      [0, H - t].forEach((y) => { for (let i = 0, x = -step; x < W + step; x += step, i++) {
+        g.fillStyle = i % 2 ? P.en : P.em; g.beginPath(); g.moveTo(x + t, y); g.lineTo(x + t + 26, y); g.lineTo(x + 26, y + t); g.lineTo(x, y + t); g.closePath(); g.fill();
+      } });
+      const [x, y, w, h] = p.box, m = 16, X = x - m, Y = y - m, w2 = w + m * 2, h2 = h + m * 2;
+      g.save(); g.translate(x + w / 2, y + h / 2); g.rotate(-Math.PI / 60); g.translate(-(x + w / 2), -(y + h / 2));
+      // 우표 톱니: 네 변을 따라 안쪽으로 반원을 파낸다
+      const side = (ax, ay, dx, dy, len, a) => { const n = Math.round(len / 21), s = len / n; for (let i = 0; i < n; i++) { const c = (i + 0.5) * s; g.arc(ax + dx * c, ay + dy * c, 6, a, a + Math.PI, true); } };
+      shadow(() => {
+        g.fillStyle = '#fff'; g.beginPath(); g.moveTo(X, Y);
+        side(X, Y, 1, 0, w2, Math.PI); g.lineTo(X + w2, Y); side(X + w2, Y, 0, 1, h2, -Math.PI / 2); g.lineTo(X + w2, Y + h2);
+        side(X + w2, Y + h2, -1, 0, w2, 0); g.lineTo(X, Y + h2); side(X, Y + h2, 0, -1, h2, Math.PI / 2); g.closePath(); g.fill();
+      });
+      photo(() => g.rect(x, y, w, h));
+      g.restore();
+      // 소인: 겹동그라미 + 물결 (글자는 넣지 않는다)
+      const [cx, cy, r] = pc ? [1500, 88, 44] : [652, 150, 50];
+      g.save(); g.globalAlpha = 0.55; g.strokeStyle = P.en; g.lineWidth = 3;
+      [r, r - 9].forEach((q) => { g.beginPath(); g.arc(cx, cy, q, 0, Math.PI * 2); g.stroke(); });
+      for (let k = -2; k <= 2; k++) { g.beginPath(); for (let q = cx + Math.sqrt(r * r - k * k * 196) + 5, a = q; q <= (pc ? 1720 : W); q += 4) { const yy = cy + k * 14 + Math.sin((q - cx) / 11) * 4; q === a ? g.moveTo(q, yy) : g.lineTo(q, yy); } g.stroke(); }
+      g.restore();
     } else { // card
       g.drawImage(img, p.x, p.y, p.dw, p.dh);
       if (dim) { g.fillStyle = `rgba(0,0,0,${(0.25 * dim).toFixed(3)})`; g.fillRect(0, 0, W, H); }

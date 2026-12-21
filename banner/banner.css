@@ -109,6 +109,7 @@
 .bn-pc.bp.st-split .bn-tx{left:340px; width:460px;}
 .bn-pc.bp.st-frame .bn-tx{left:340px; width:580px;}
 .bn-pc.bp.st-arch .bn-tx{left:340px; width:570px;}
+.bn-pc.bp.st-post .bn-tx{left:972px; width:608px;}
 .bn-pc.bp.st-card .bn-tx{left:372px; top:44px; width:570px; height:312px;}
 .bn-pc.bp.st-center .bn-tx{left:340px; width:1240px;}
 .bn-pc.flat .bp-lg{width:200px; margin-bottom:16px;}
@@ -118,6 +119,7 @@
 .bn-mo.bp.st-split .bn-tx{top:282px; height:308px; justify-content:center;}
 .bn-mo.bp.st-frame .bn-tx{top:296px; height:294px; justify-content:center;}
 .bn-mo.bp.st-arch .bn-tx{top:298px; height:294px; justify-content:center;}
+.bn-mo.bp.st-post .bn-tx{top:288px; height:294px; justify-content:center;}
 .bn-mo.bp.st-card .bn-tx{left:62px; top:278px; width:640px; height:294px; justify-content:center;}
 .bn-mo.bp.st-center .bn-tx{justify-content:center;}
 .bn-mo.flat .bp-lg{width:140px; margin-bottom:8px;}
