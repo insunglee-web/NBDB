@@ -333,10 +333,49 @@
     document.head.append(s);
   }));
 
+  // 글꼴: 배너에 실제로 쓰인 글자가 든 조각만 그림에 넣는다. (맡겨 두면 바꿀 때마다 한글 글꼴 전체를 다시 넣어 몇 초씩 걸린다)
+  const FONTS = /Pretendard Variable|Cormorant Garamond/, fontData = new Map();
+  let faces = null;
+  function fontFaces() {
+    if (faces) return faces;
+    const l = [];
+    for (const sheet of document.styleSheets) {
+      let rules; try { rules = sheet.cssRules; } catch (e) { continue; } // 다른 사이트 글꼴 파일은 못 읽을 수 있다
+      for (const x of rules) {
+        if (!(x instanceof CSSFontFaceRule) || !FONTS.test(x.style.getPropertyValue('font-family'))) continue;
+        const u = (x.style.getPropertyValue('src').match(/url\(["']?([^"')]+)["']?\)/) || [])[1]; if (!u) continue;
+        const range = (x.style.getPropertyValue('unicode-range') || 'U+0-10FFFF').split(',').map((t) => {
+          const m = t.trim().replace(/^U\+/i, ''), [a, z] = m.includes('?') ? [m.replace(/\?/g, '0'), m.replace(/\?/g, 'F')] : m.split('-');
+          return [parseInt(a, 16), parseInt(z || a, 16)];
+        });
+        l.push({ css: x.cssText, src: x.style.getPropertyValue('src'), family: x.style.getPropertyValue('font-family'), url: new URL(u, sheet.href || location.href).href, range });
+      }
+    }
+    return (faces = l);
+  }
+  function fontFile(url) {
+    if (!fontData.has(url)) {
+      const p = fetch(url).then((r) => { if (!r.ok) throw new Error(); return r.blob(); }).then((b) => new Promise((ok, bad) => { const f = new FileReader(); f.onload = () => ok(f.result); f.onerror = bad; f.readAsDataURL(b); }));
+      p.catch(() => fontData.delete(url)); fontData.set(url, p);
+    }
+    return fontData.get(url);
+  }
+  async function fontCss(text) {
+    const codes = [...new Set(text + ' ')].map((c) => c.codePointAt(0)), all = fontFaces();
+    if (!all.some((f) => /Pretendard/.test(f.family))) return undefined; // 못 찾으면 예전 방식(전체 넣기)
+    try {
+      return (await Promise.all(all.filter((f) => codes.some((c) => f.range.some(([a, z]) => c >= a && c <= z)))
+        .map(async (f) => f.css.replace(/src:[^;]+;/, `src: url("${await fontFile(f.url)}") format("woff2");`)))).join('\n');
+    } catch (e) { return undefined; }
+  }
+
   // 글자층: 배경을 투명하게 해서 따로 만든다 → 사진을 끌 때는 다시 안 만들어도 된다
+  const made = new Map();
   async function make(kind) {
-    const [W, H] = SIZE[kind], host = document.createElement('div');
-    host.innerHTML = isPhoto() ? photoHtml(kind) : html(kind);
+    const [W, H] = SIZE[kind], src = isPhoto() ? photoHtml(kind) : html(kind), key = kind + src;
+    if (made.has(key)) return made.get(key); // 글자가 그대로면(사진·어둡기만 바꾼 경우) 다시 만들지 않는다
+    const host = document.createElement('div');
+    host.innerHTML = src;
     $('bnRender').append(host);
     try {
       const text = host.textContent;
@@ -346,13 +385,16 @@
       await document.fonts.ready;
       const over = fit(host, kind), el = host.firstElementChild, bg = getComputedStyle(el).backgroundColor;
       el.style.background = 'transparent';
-      const c = await htmlToImage.toCanvas(el, { pixelRatio: 1, width: W, height: H, skipAutoScale: true });
-      return { c, over, bg, up: 0 };
+      const c = await htmlToImage.toCanvas(el, { pixelRatio: 1, width: W, height: H, skipAutoScale: true, fontEmbedCSS: await fontCss(text) });
+      const out = { c, over, bg, up: 0 };
+      if (made.size >= 40) made.delete(made.keys().next().value);
+      made.set(key, out);
+      return out;
     } finally { host.remove(); }
   }
 
   let timer = null, job = Promise.resolve();
-  function later() { if (!cur) return; seq++; busy(true); clearTimeout(timer); timer = setTimeout(draw, 350); }
+  function later(wait) { if (!cur) return; seq++; busy(true); clearTimeout(timer); timer = setTimeout(draw, wait); }
   function busy(b) { ['bnDown', 'bnDownPc', 'bnDownMo'].forEach((id) => { $(id).disabled = b; }); }
   function draw() {
     clearTimeout(timer);
@@ -363,7 +405,7 @@
       try {
         await loadLib();
         const src = photos[pick] && photos[pick].url;
-        const i = src ? await image(src) : null, r = { pc: await make('pc'), mo: await make('mo') };
+        const [i, pc, mo] = await Promise.all([src ? image(src) : null, make('pc'), make('mo')]), r = { pc, mo };
         if (my !== seq) return;
         img = i; layer = r;
         paint('pc'); paint('mo'); notes();
@@ -374,7 +416,7 @@
   }
 
   function thumbs() {
-    $('bnThumbs').innerHTML = photos.map((p, i) => `<div class="su-th"><button type="button" data-i="${i}" aria-pressed="${i === pick}" aria-label="사진 ${i + 1}"><img src="${esc(viaProxy(p.url))}" alt="" loading="lazy"><i>${esc(p.tag || i + 1)}</i></button></div>`).join('');
+    $('bnThumbs').innerHTML = photos.map((p, i) => `<div class="su-th"><button type="button" data-i="${i}" aria-pressed="${i === pick}" aria-label="사진 ${i + 1}"><img src="${esc(viaProxy(p.url))}" alt="" loading="lazy" decoding="async"><i>${esc(p.tag || i + 1)}</i></button></div>`).join('');
   }
   function colors() { document.querySelectorAll('#bnColors button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.c === color)); }
 
@@ -409,8 +451,10 @@
 
   // 처음 고를 사진: 앞쪽 12장 중 크기가 충분한 첫 가로 사진 (세로 포스터·작은 사진은 넓은 배너에서 잘리고 흐려진다)
   async function bestPhoto(list) {
-    const s = await Promise.all(list.slice(0, 12).map((p) => Promise.race([image(p.url), new Promise((ok) => setTimeout(ok, 8000))])
-      .then((i) => (i ? { r: i.naturalWidth / i.naturalHeight, w: i.naturalWidth } : null), () => null)));
+    const wait = list.slice(0, 12).map((p) => Promise.race([image(p.url), new Promise((ok) => setTimeout(ok, 8000))])
+      .then((i) => (i ? { r: i.naturalWidth / i.naturalHeight, w: i.naturalWidth } : null), () => null));
+    const s = [];
+    for (const w of wait) { const x = await w; s.push(x); if (x && x.r >= 1.3 && x.w >= 1160) break; } // 앞에서부터 보다가 맞는 사진이 나오면 뒤 사진은 기다리지 않는다
     const find = (w) => s.findIndex((x) => x && x.r >= 1.3 && x.w >= w);
     const k = find(1160) >= 0 ? find(1160) : find(900);
     return (list[Math.max(0, k)] || {}).url;
@@ -421,6 +465,7 @@
     const pk = $('bnPk').value.trim(), my = ++loading;
     if (!/^\d+$/.test(pk)) return msg('bnMsg', 'PK 번호(숫자)를 입력하세요.', true);
     msg('bnMsg', '불러오는 중…'); $('bnLoad').disabled = true;
+    loadLib().catch(() => {}); // 숙소 정보를 받는 동안 미리
     try {
       const [d, promo, saved] = await Promise.all([
         json(`${API}/stay-detail?id=${pk}&days=1`), json(`${API}/promotions`).catch(() => null), json(`${API}/sogu?pk=${pk}`).catch(() => null)]);
@@ -493,7 +538,8 @@
     });
   });
   const home = () => { view = { pc: null, mo: null }; };
-  const changed = () => { remember(); later(); };
+  // 글자를 치는 동안은 잠깐 기다렸다 한 번에, 고르기·버튼은 바로
+  const changed = (e) => { remember(); later(e && e.target && e.target.matches('input[type=text]') ? 250 : 0); };
   $('bnLoad').addEventListener('click', load);
   $('bnPk').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); load(); } });
   // 디자인·PC 사진 배치가 바뀌면 사진 칸이 달라지므로 위치를 처음으로
