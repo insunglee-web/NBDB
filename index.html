@@ -15,6 +15,7 @@
 <link rel="stylesheet" href="detail/edit.css?v=20261203e">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@1,500&display=swap" crossorigin="anonymous"><!-- 배너제작 영문 한 줄 -->
 <link rel="stylesheet" href="nss/nss.css?v=20261215a">
+<link rel="stylesheet" href="worklog/worklog.css?v=20261224">
 <link rel="stylesheet" href="banner/banner.css?v=20261221">
 <script src="kpi/forecast.js?v=20261214a"></script>
 <script src="detail/short.js?v=20261203a"></script>
@@ -777,6 +778,7 @@ html{scroll-padding-top:calc(var(--headH, 68px) + 8px);}
     <div class="tab" data-tab="report">마케팅 보고서</div>
     <div class="tab" data-tab="gonggu">공구 이력</div>
     <div class="tab" data-tab="cal">휴무·영업 일정</div>
+    <div class="tab" data-tab="worklog">업무일지</div>
     <div class="tab" data-tab="creator">크리에이터 섭외</div>
   </div>
   </div>
@@ -1993,6 +1995,12 @@ html{scroll-padding-top:calc(var(--headH, 68px) + 8px);}
     </div>
 
     <!-- 크리에이터 섭외 (팀 공용 저장소: price-scraper /api/creators, 키 없이 열림 · CREATOR_KEY 설정 시에만 잠금) -->
+    <!-- 업무일지 (화면: worklog/worklog.js, 저장: price_scraper lib/worklog.js) -->
+    <div class="section" id="sec-worklog">
+      <div class="section-title"><span class="num">24</span>업무일지</div>
+      <div id="wlRoot"></div>
+    </div>
+
     <!-- 휴무·영업 일정: 네이버 캘린더 「놀발_휴무및영업」 (화면: price_scraper/public/cal, 처음 열 때만 불러온다) -->
     <div class="section" id="sec-cal">
       <div class="section-title"><span class="num">23</span>휴무·영업 일정 <a href="https://nolcal.vercel.app" target="_blank" rel="noopener" style="margin-left:auto; font-size:13px; font-weight:500; color:var(--teal);">달력만 따로 열기</a></div>
@@ -6933,6 +6941,7 @@ loadData();
 <script src="nss/nss.js?v=20261215a"></script>
 <script src="smart/settle.js?v=20261210c"></script>
 <script src="direct/direct.js?v=20261215c"></script>
+<script src="worklog/worklog.js?v=20261224"></script>
 <script>
 // 메뉴 묶음: 큰 메뉴(실적·판매 분석·가격·마케팅·제작·점검)를 누르면 그 안의 세부 탭만 보인다. 마지막에 본 탭을 기억.
 (() => {
@@ -6942,7 +6951,7 @@ loadData();
     price: ['competitor', 'nss', 'lowest', 'yearprice'],
     mkt: ['promo', 'gonggu', 'creator', 'report'],
     make: ['sogu', 'detail', 'banner', 'stale'],
-    biz: ['cal'],
+    biz: ['cal', 'worklog'],
   };
   const ORDER = Object.values(GROUPS).flat();
   const groupOf = (t) => Object.keys(GROUPS).find((g) => GROUPS[g].includes(t)) || 'perf';
