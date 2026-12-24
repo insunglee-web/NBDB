@@ -6946,12 +6946,12 @@ loadData();
 // 메뉴 묶음: 큰 메뉴(실적·판매 분석·가격·마케팅·제작·점검)를 누르면 그 안의 세부 탭만 보인다. 마지막에 본 탭을 기억.
 (() => {
   const GROUPS = {
-    perf: ['exec', 'kpi', 'sales', 'direct'],
+    perf: ['exec', 'kpi', 'sales'],
     anal: ['partner', 'product', 'region', 'customer', 'coupon', 'smart'],
     price: ['competitor', 'nss', 'lowest', 'yearprice'],
     mkt: ['promo', 'gonggu', 'creator', 'report'],
     make: ['sogu', 'detail', 'banner', 'stale'],
-    biz: ['cal', 'worklog'],
+    biz: ['cal', 'worklog', 'direct'],
   };
   const ORDER = Object.values(GROUPS).flat();
   const groupOf = (t) => Object.keys(GROUPS).find((g) => GROUPS[g].includes(t)) || 'perf';
