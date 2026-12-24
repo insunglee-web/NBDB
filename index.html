@@ -9,7 +9,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/chartjs-plugin-datalabels/2.2.0/chartjs-plugin-datalabels.min.js"></script>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable.min.css" crossorigin="anonymous"><!-- crossorigin 필수: 없으면 소구 이미지 JPG 다운로드(html-to-image)가 이 폰트를 못 읽어 맑은 고딕으로 나옴 -->
 <link rel="stylesheet" href="sogu/sogu.css?v=20261208a">
-<script src="sogu/sogu.js?v=20261208a"></script><!-- 엔진 수정 시 v 값을 바꿔야 브라우저 캐시를 안 탐 -->
+<script src="sogu/sogu.js?v=20261224a"></script><!-- 엔진 수정 시 v 값을 바꿔야 브라우저 캐시를 안 탐 -->
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" crossorigin="anonymous"><!-- 상세페이지 최종본 글꼴(Pretendard 고정 굵기), JPG 변환에 필요해 crossorigin -->
 <link rel="stylesheet" href="detail/short.css?v=20261124a">
 <link rel="stylesheet" href="detail/edit.css?v=20261203e">
@@ -5715,22 +5715,34 @@ loadData();
     const m = $('suMsg2');
     if (!model) return;
     msg(m, '이미지 만드는 중…');
+    $('suDown').disabled = true;
     try {
       await loadLib();
       await draw();
-      const node = $('suRender').firstElementChild;
-      const url = await htmlToImage.toJpeg(node, { includeQueryParams: true /* 사진 주소 ?photo=… 별로 따로 (없으면 다 같은 사진으로 캐시됨) */, quality: 0.92, pixelRatio: 1, backgroundColor: '#ffffff', width: 1000, height: node.offsetHeight });
+      const node = $('suRender').firstElementChild, H = node.offsetHeight;
+      // skipAutoScale: 아주 길어도 줄이지 않고 원래 크기로 (그다음 크면 여러 장으로 나눔)
+      const all = await htmlToImage.toCanvas(node, { includeQueryParams: true /* 사진 주소 ?photo=… 별로 따로 (없으면 다 같은 사진으로 캐시됨) */, pixelRatio: 1, backgroundColor: '#ffffff', width: 1000, height: H, skipAutoScale: true });
+      const parts = await Sogu.split(all);
       const day = new Date(Date.now() + 9*3600e3).toISOString().slice(0,10).replace(/-/g,'');
-      const a = document.createElement('a');
-      a.href = url; a.download = `${model.pk}_${model.name.replace(/[\\/:*?"<>|\s]+/g,'_')}_${day}.jpg`;
-      document.body.append(a); a.click(); a.remove();
-      msg(m, `저장했어요 (1000×${node.offsetHeight}px). 놀발 어드민 숙소 상세의 특가 이미지(deal_images)에 올리면 객실 목록 위에 접힌 채로 보여요.`);
+      const base = `${model.pk}_${model.name.replace(/[\\/:*?"<>|\s]+/g,'_')}_${day}`;
+      const mb = (b) => (b / 1e6).toFixed(1) + 'MB';
+      const names = parts.map((_, k) => parts.length > 1 ? `${base}_${String(k + 1).padStart(String(parts.length).length, '0')}.jpg` : `${base}.jpg`);
+      for (let k = 0; k < parts.length; k++) {
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(parts[k].blob); a.download = names[k];
+        document.body.append(a); a.click(); a.remove();
+        setTimeout(() => URL.revokeObjectURL(a.href), 20000);
+        if (parts.length > 1) await new Promise(ok => setTimeout(ok, 500));
+      }
+      msg(m, parts.length === 1
+        ? `저장했어요 (1000×${H}px, ${mb(parts[0].blob.size)}). 놀발 어드민 숙소 상세의 특가 이미지(deal_images)에 올리면 객실 목록 위에 접힌 채로 보여요.`
+        : `깨지지 않게 <b>${parts.length}장</b>으로 나눠 저장했어요. 번호 순서대로 올리면 이어져 보여요.<br>${parts.map((p, k) => `${escH(names[k])} (1000×${p.h.toLocaleString('ko-KR')}px, ${mb(p.blob.size)})`).join('<br>')}<br>한 장만 저장됐다면 주소창 오른쪽의 「여러 파일 다운로드」를 허용하고 다시 눌러 주세요.`);
     } catch (e) {
       const why = e && e.message ? e.message
         : e && e.target && e.target.src ? '이미지를 읽지 못했어요 (' + String(e.target.src).slice(0, 80) + '…)'
         : '이미지 변환 중 오류 (' + String(e && e.type || e) + ')';
       msg(m, '저장 실패: ' + escH(why) + ' — PK와 함께 Claude에게 알려주세요.', true);
-    }
+    } finally { $('suDown').disabled = false; }
   });
 
   $('suCopy').addEventListener('click', async () => {
@@ -5780,48 +5792,7 @@ loadData();
   $('dtCopyReset').addEventListener('click', () => { if (!cur) return; const a = SSDE.copy(cur.m); $('dtHead').value = a.head; $('dtLead').value = a.lead; redraw(); });
   try { const v = localStorage.getItem('nbdb-dt-design'); if (v) $('dtDesign').value = v; } catch (e) {}
 
-  // 나눠 저장 규칙: 한 장이 1MB 를 넘거나 세로 5,000px 를 넘으면, 장마다 1MB·4,000px 이하로 나눈다.
-  // (2026-12-07 스마트스토어에 860×14,619px 1.8MB 한 장을 올렸더니 폭 94px 로 줄어서 나옴. 1000×6,436px 1.1MB 는 정상)
-  const ONE = { bytes: 1000000, h: 5000 }, PART = { bytes: 1000000, h: 4000 };
-  const jpg = (c) => new Promise((ok, bad) => c.toBlob(b => (b ? ok(b) : bad(new Error('이미지가 너무 커서 만들지 못했어요.'))), 'image/jpeg', 0.9));
-  // 가로 한 줄이 통째로 같은 색인 빈 띠(24px 이상)들 → 여기서 자르면 글자·사진이 안 잘린다
-  function gaps(c){
-    const W = c.width, H = c.height, g = c.getContext('2d'), out = [];
-    let from = -1;
-    for (let y0 = 0; y0 < H; y0 += 1000) {
-      const h = Math.min(1000, H - y0), d = g.getImageData(0, y0, W, h).data;
-      for (let y = 0; y < h; y++) {
-        const o = y * W * 4; let flat = true;
-        for (let x = 1; x < W && flat; x++) { const p = o + x * 4; flat = Math.abs(d[p] - d[o]) < 7 && Math.abs(d[p + 1] - d[o + 1]) < 7 && Math.abs(d[p + 2] - d[o + 2]) < 7; }
-        // 배경색이 바뀌는 줄에서도 띠를 끊는다
-        const same = flat && from >= 0 && y > 0 ? Math.abs(d[o] - d[o - W * 4]) + Math.abs(d[o + 1] - d[o + 1 - W * 4]) + Math.abs(d[o + 2] - d[o + 2 - W * 4]) < 12 : true;
-        if (from >= 0 && (!flat || !same)) { if (y0 + y - from >= 24) out.push({ y: Math.round((from + y0 + y) / 2), w: y0 + y - from }); from = -1; }
-        if (flat && from < 0) from = y0 + y;
-      }
-    }
-    return out;
-  }
-  async function split(c){
-    const W = c.width, H = c.height, whole = H <= 60000 ? await jpg(c) : null;
-    if (whole && whole.size <= ONE.bytes && H <= ONE.h) return [{ blob: whole, h: H }];
-    const gs = gaps(c), parts = [];
-    for (let y = 0; y < H;) {
-      const left = H - y;
-      let n = Math.max(1, Math.ceil(left / (PART.h * 0.93))), got = null;
-      for (let t = 0; t < 12 && !got; t++, n++) {
-        // 남은 길이를 고르게 나눈 자리에서 가까운 빈 띠 (띠가 넓을수록 = 구역 사이일수록 우선)
-        const aim = y + left / n, score = (q) => Math.abs(q.y - aim) - Math.min(q.w, 120) * 5;
-        const cand = gs.filter(q => q.y > y + 400 && q.y <= y + PART.h && H - q.y > 300).sort((a, b) => score(a) - score(b));
-        const end = n === 1 ? H : cand.length ? cand[0].y : Math.min(H, Math.round(aim));
-        const p = document.createElement('canvas'); p.width = W; p.height = end - y;
-        p.getContext('2d').drawImage(c, 0, y, W, end - y, 0, 0, W, end - y);
-        const blob = await jpg(p);
-        if (blob.size <= PART.bytes || t === 11) got = { blob, h: end - y };
-      }
-      parts.push(got); y += got.h;
-    }
-    return parts;
-  }
+  // 나눠 저장(1MB·4,000px 이하씩)은 특가 소구 이미지와 같은 규칙 → sogu/sogu.js 의 Sogu.split
 
   // 860px 원본을 그려서 JPG 로 (크면 위 규칙대로 여러 장)
   async function toJpegs(m, copy){
@@ -5832,7 +5803,7 @@ loadData();
     const { failed } = await Sogu.ready(host);
     const W = 860, H = node.offsetHeight;
     const all = await htmlToImage.toCanvas(node, { includeQueryParams: true, pixelRatio: 1, backgroundColor: '#ffffff', width: W, height: H, skipAutoScale: true }); // 1.6만px 넘어도 줄이지 않고 원래 크기로
-    const ps = await split(all), wide = String(ps.length).length;
+    const ps = await Sogu.split(all), wide = String(ps.length).length;
     const parts = ps.map((p, k) => ({ ...p, name: ps.length > 1 ? `${m.pk}_${String(k + 1).padStart(wide, '0')}.jpg` : `${m.pk}.jpg` }));
     return { parts, H, failed };
   }

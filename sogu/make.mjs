@@ -7,7 +7,7 @@
 //     "uploads": ["C:/…/내사진.jpg"],  (놀발 사진 뒤 번호로 이어짐 → imageIndex/heroIndex 로 지정)
 //     "hide": ["rooms"], "chips": ["닭강정 세트 제공", "키즈클래스 1+1 제공", "주중 1시간 레이트 체크아웃"] (인트로 칩은 핵심만 짧게, 조건은 카드 설명에), "heroIndex": 0,
 //     "listPrice": 192000, "cta": "..." }
-//   결과: <폴더>/<PK>_<숙소명>_<날짜>.jpg (업로드용 전체) + _fold.png (놀발 접힌 화면 미리보기) + .json (모델)
+//   결과: <폴더>/<PK>_<숙소명>_<날짜>.jpg (업로드용, 크면 _1.jpg·_2.jpg … 로 나눔) + _fold.png (놀발 접힌 화면 미리보기) + .json (모델)
 // 템플릿은 NBDB 탭과 같은 sogu.js / sogu.css 를 쓴다. Playwright 는 naver-blog-auto 의 것을 빌려 쓴다.
 import { createRequire } from 'module';
 import fs from 'fs';
@@ -58,7 +58,19 @@ try {
   const safe = model.name.replace(/[\\/:*?"<>|\s]+/g, '_');
   const base = path.join(outDir, `${pk}_${safe}_${day}`);
   const el = await page.$('.sg-cv');
-  await el.screenshot({ path: base + '.jpg', type: 'jpeg', quality: 90 });
+  // 크면 탭의 「JPG 다운로드」와 같은 규칙으로 여러 장(_1.jpg, _2.jpg …)
+  const shot = (await el.screenshot({ type: 'png' })).toString('base64');
+  const parts = await page.evaluate(async (b64) => {
+    const img = new Image(); img.src = 'data:image/png;base64,' + b64; await img.decode();
+    const c = document.createElement('canvas'); c.width = img.naturalWidth; c.height = img.naturalHeight;
+    c.getContext('2d').drawImage(img, 0, 0);
+    const read = (b) => new Promise((ok) => { const r = new FileReader(); r.onload = () => ok(r.result.split(',')[1]); r.readAsDataURL(b); });
+    const out = [];
+    for (const p of await Sogu.split(c)) out.push(await read(p.blob));
+    return out;
+  }, shot);
+  const files = parts.map((b, i) => (parts.length > 1 ? `${base}_${i + 1}.jpg` : `${base}.jpg`));
+  parts.forEach((b, i) => fs.writeFileSync(files[i], Buffer.from(b, 'base64')));
 
   // 놀발 접힌 화면 미리보기: 폭 500 기준 240px(→원본 480px), 아래 64px(→128px) 흐림
   await page.evaluate(() => {
@@ -85,7 +97,7 @@ try {
       2
     )
   );
-  console.log(JSON.stringify({ ok: true, file: base + '.jpg', fold: base + '_fold.png', height: done.height, name: model.name }));
+  console.log(JSON.stringify({ ok: true, files, fold: base + '_fold.png', height: done.height, name: model.name }));
 } finally {
   await browser.close();
 }

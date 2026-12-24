@@ -517,5 +517,49 @@
     });
   }
 
-  root.Sogu = { API, viaProxy, place, paint, load, build, render, ready, fit, parseStars, parsePackages, packagesOf, autoPoints, md, mdKo, won };
+  // ── 큰 이미지를 여러 장으로 (특가 소구 이미지·스마트스토어 상세페이지 공용) ──
+  // 나눠 저장 규칙: 한 장이 1MB 를 넘거나 세로 5,000px 를 넘으면, 장마다 1MB·4,000px 이하로 나눈다.
+  // (2026-12-07 스마트스토어에 860×14,619px 1.8MB 한 장을 올렸더니 폭 94px 로 줄어서 나옴. 1000×6,436px 1.1MB 는 정상)
+  const ONE = { bytes: 1000000, h: 5000 }, PART = { bytes: 1000000, h: 4000 };
+  const jpg = (c) => new Promise((ok, bad) => c.toBlob(b => (b ? ok(b) : bad(new Error('이미지가 너무 커서 만들지 못했어요.'))), 'image/jpeg', 0.9));
+  // 가로 한 줄이 통째로 같은 색인 빈 띠(24px 이상)들 → 여기서 자르면 글자·사진이 안 잘린다
+  function gaps(c){
+    const W = c.width, H = c.height, g = c.getContext('2d'), out = [];
+    let from = -1;
+    for (let y0 = 0; y0 < H; y0 += 1000) {
+      const h = Math.min(1000, H - y0), d = g.getImageData(0, y0, W, h).data;
+      for (let y = 0; y < h; y++) {
+        const o = y * W * 4; let flat = true;
+        for (let x = 1; x < W && flat; x++) { const p = o + x * 4; flat = Math.abs(d[p] - d[o]) < 7 && Math.abs(d[p + 1] - d[o + 1]) < 7 && Math.abs(d[p + 2] - d[o + 2]) < 7; }
+        // 배경색이 바뀌는 줄에서도 띠를 끊는다
+        const same = flat && from >= 0 && y > 0 ? Math.abs(d[o] - d[o - W * 4]) + Math.abs(d[o + 1] - d[o + 1 - W * 4]) + Math.abs(d[o + 2] - d[o + 2 - W * 4]) < 12 : true;
+        if (from >= 0 && (!flat || !same)) { if (y0 + y - from >= 24) out.push({ y: Math.round((from + y0 + y) / 2), w: y0 + y - from }); from = -1; }
+        if (flat && from < 0) from = y0 + y;
+      }
+    }
+    return out;
+  }
+  async function split(c){
+    const W = c.width, H = c.height, whole = H <= 60000 ? await jpg(c) : null;
+    if (whole && whole.size <= ONE.bytes && H <= ONE.h) return [{ blob: whole, h: H }];
+    const gs = gaps(c), parts = [];
+    for (let y = 0; y < H;) {
+      const left = H - y;
+      let n = Math.max(1, Math.ceil(left / (PART.h * 0.93))), got = null;
+      for (let t = 0; t < 12 && !got; t++, n++) {
+        // 남은 길이를 고르게 나눈 자리에서 가까운 빈 띠 (띠가 넓을수록 = 구역 사이일수록 우선)
+        const aim = y + left / n, score = (q) => Math.abs(q.y - aim) - Math.min(q.w, 120) * 5;
+        const cand = gs.filter(q => q.y > y + 400 && q.y <= y + PART.h && H - q.y > 300).sort((a, b) => score(a) - score(b));
+        const end = n === 1 ? H : cand.length ? cand[0].y : Math.min(H, Math.round(aim));
+        const p = document.createElement('canvas'); p.width = W; p.height = end - y;
+        p.getContext('2d').drawImage(c, 0, y, W, end - y, 0, 0, W, end - y);
+        const blob = await jpg(p);
+        if (blob.size <= PART.bytes || t === 11) got = { blob, h: end - y };
+      }
+      parts.push(got); y += got.h;
+    }
+    return parts;
+  }
+
+  root.Sogu = { API, viaProxy, place, paint, load, build, render, ready, split, fit, parseStars, parsePackages, packagesOf, autoPoints, md, mdKo, won };
 })(typeof window !== 'undefined' ? window : globalThis);
