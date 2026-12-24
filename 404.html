@@ -1,0 +1,10 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>대시보드로 이동</title>
+<script>
+// 주소를 조금 잘못 쳤을 때(…/worklog, …/WorkLog/, 지운 주소 등) 맞는 메뉴로 보낸다. 메뉴 이름이 아니면 첫 화면으로.
+(() => {
+  const base = /^\/NBDB(\/|$)/.test(location.pathname) ? '/NBDB/' : '/', name = location.pathname.slice(base.length).toLowerCase().replace(/[^a-z]/g, '');
+  const alias = { calendar: 'cal', log: 'worklog', smartstore: 'smart' }, tab = alias[name] || name;
+  location.replace(base + (/^[a-z]{2,12}$/.test(tab) ? '#' + tab : ''));
+})();
+</script></head><body style="font-family:sans-serif;padding:24px">대시보드로 이동하는 중이에요. <a href="./">바로 열기</a></body></html>
