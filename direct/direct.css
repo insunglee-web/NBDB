@@ -52,7 +52,16 @@
 .dc-new .nm{min-width:170px;}
 .dc-new .nm input{font-weight:600;}
 .dc-new .sm{min-width:84px;}
-.dc-new .me{min-width:180px;}
+.dc-new .me{min-width:220px;}
+.dc-new td{vertical-align:top;}
+.dc-new textarea{display:block; width:100%; height:34px; padding:6px 8px; border:1px solid transparent; border-radius:6px; background:transparent; color:var(--text); font:inherit; font-size:13.5px; line-height:1.55; resize:none; overflow:hidden; white-space:pre; text-overflow:ellipsis; cursor:pointer;}
+.dc-new textarea:hover{border-color:var(--line);}
+.dc-new textarea:focus,.dc-new.wide textarea{white-space:pre-wrap; overflow-wrap:anywhere; cursor:text;}
+.dc-new textarea:focus{border-color:var(--teal); background:#fff; outline:none; box-shadow:0 4px 14px rgba(20,30,50,.12);}
+.dc-new.open .me{min-width:min(420px,70vw);}
+.dc-new .nm,.dc-new th:first-child{position:sticky; left:0; z-index:2; background:var(--panel);} .dc-in .dc-new th:first-child{z-index:3; background:var(--panel-2);} /* 옆으로 넘겨도 숙소명은 남는다 */
+@media (max-width:640px){.dc-new .nm{min-width:120px;}}
+.dc-in #dcWide{margin-left:8px; padding:3px 9px; border:1px solid var(--line); border-radius:6px; background:var(--panel); font-size:12px; font-weight:500; color:var(--text);}
 .dc-cell{position:relative; display:flex; align-items:center; justify-content:center; width:92px; height:34px; border-radius:6px; border:1px dashed #CBD2DC; color:#6B7587; font-size:13px; font-variant-numeric:tabular-nums; cursor:pointer;}
 .dc-cell input{position:absolute; inset:0; width:100%; height:100%; opacity:0; cursor:pointer;}
 .dc-cell:hover{border-color:var(--teal); color:var(--teal);}

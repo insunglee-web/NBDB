@@ -53,6 +53,7 @@
     listing = false;
   }
   // 화면은 이미 바꿔 두고 서버에 저장한다. 한 번에 하나씩 보내서 순서가 뒤바뀌지 않게 한다.
+  let wide = false; try { wide = localStorage.getItem('nbdb-direct-memo') === '1'; } catch (e) { /* 처음 상태로 */ }
   let queue = Promise.resolve();
   function send(body, done) {
     say('저장하는 중…');
@@ -267,9 +268,10 @@
       }).join('');
       const status = ['진행', '보류', '무산'].map((s) => `<option${it.status === s ? ' selected' : ''}>${s}</option>`).join('');
       return `<tr data-id="${esc(it.id)}" class="${live(it) ? '' : 'off'}">${txt('name', '숙소명', 'nm', 120)}${txt('region', '지역', 'sm', 30)}${txt('owner', '우리 담당', 'sm', 30)}${cells}`
-        + `<td class="sm"><select data-f="status" aria-label="${esc(it.name)} 상태">${status}</select></td>${txt('memo', '메모', 'me', 500)}<td><button type="button" class="dc-del">삭제</button></td></tr>`;
+        + `<td class="sm"><select data-f="status" aria-label="${esc(it.name)} 상태">${status}</select></td><td class="me"><textarea data-f="memo" rows="1" maxlength="500" title="${esc(it.memo)}" aria-label="${esc(it.name)} 메모">${esc(it.memo)}</textarea></td><td><button type="button" class="dc-del">삭제</button></td></tr>`;
     }).join('');
-    $('dcNew').innerHTML = `<table class="dc-new"><thead><tr><th>숙소명</th><th>지역</th><th>우리 담당</th>${STEPS.map(([, l]) => `<th>${l}</th>`).join('')}<th>상태</th><th>메모</th><th></th></tr></thead><tbody>${body}</tbody></table>`;
+    $('dcNew').innerHTML = `<table class="dc-new"><thead><tr><th>숙소명</th><th>지역</th><th>우리 담당</th>${STEPS.map(([, l]) => `<th>${l}</th>`).join('')}<th>상태</th><th class="me">메모 <button type="button" id="dcWide" aria-pressed="${wide}">${wide ? '접기' : '모두 펼치기'}</button></th><th></th></tr></thead><tbody>${body}</tbody></table>`;
+    $('dcNew').firstChild.classList.toggle('wide', wide); fitAll();
   }
 
   // ---------- 요약 ----------
@@ -333,6 +335,15 @@
     renderNew(); $('dcSteps').querySelector(`[data-step="${k}"]`).focus();
   });
   const itemOf = (n) => { const tr = n.closest('tr[data-id]'); return tr && box.items.find((x) => x.id === tr.dataset.id); };
+  // 메모: 누르면 그 칸이 오른쪽·아래로 커져 전체가 보이고, 「모두 펼치기」는 이 브라우저에 기억한다
+  const fit = (t) => { t.style.height = ''; if (wide || t === document.activeElement) t.style.height = t.scrollHeight + 2 + 'px'; };
+  function fitAll() { $('dcNew').querySelectorAll('textarea').forEach(fit); }
+  $('dcNew').addEventListener('focusin', (e) => { if (!e.target.matches('textarea')) return; e.target.closest('table').classList.add('open'); fitAll(); e.target.closest('td').scrollIntoView({ block: 'nearest', inline: 'nearest' }); });
+  $('dcNew').addEventListener('focusout', (e) => { if (!e.target.matches('textarea')) return; const t = e.target.closest('table'); setTimeout(() => { if (!t.contains(document.activeElement) || !document.activeElement.matches('textarea')) t.classList.remove('open'); fitAll(); }, 120); });
+  $('dcNew').addEventListener('input', (e) => { if (e.target.matches('textarea')) { e.target.title = e.target.value; fit(e.target); } });
+  $('dcNew').addEventListener('keydown', (e) => { if (e.target.matches('textarea') && (e.key === 'Escape' || (e.key === 'Enter' && e.ctrlKey))) e.target.blur(); });
+  new ResizeObserver(() => { if (wide && $('dcNew').offsetWidth) fitAll(); }).observe($('dcNew'));
+  $('dcNew').addEventListener('click', (e) => { if (!e.target.closest('#dcWide')) return; wide = !wide; try { localStorage.setItem('nbdb-direct-memo', wide ? '1' : ''); } catch (x) { /* 기억만 못 함 */ } renderNew(); $('dcWide').focus(); });
   $('dcNew').addEventListener('click', (e) => {
     if (e.target.matches('input[type=date]')) { try { e.target.showPicker(); } catch (x) { /* 직접 입력 */ } return; }
     const b = e.target.closest('.dc-del'); if (!b) return;
