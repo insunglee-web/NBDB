@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<title>업무일지</title>
+<!-- 업무일지만 따로 여는 화면 (https://nolwork.vercel.app). 대시보드의 업무일지 탭과 같은 js·css 를 쓴다 -->
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable.min.css">
+<style>
+:root{--bg:#F3F5F8; --panel:#FFFFFF; --panel-2:#F7F8FA; --line:#E2E6EC; --text:#1E2633; --sub:#5F6B7D; --teal:#0E8C7F; --body:'Pretendard Variable','Pretendard',-apple-system,'Malgun Gothic',sans-serif;}
+*{box-sizing:border-box; margin:0; padding:0;}
+body{background:var(--bg); color:var(--text); font-family:var(--body); font-size:14px; line-height:1.5;}
+main{max-width:1240px; margin:0 auto; padding:20px 16px 60px;} h1{margin-bottom:14px; font-size:20px;}
+.btn{padding:0 13px; border:1px solid var(--line); border-radius:8px; background:var(--panel); color:var(--text); cursor:pointer;} .btn:disabled{opacity:.5;}
+</style>
+<link rel="stylesheet" href="worklog.css?v=20261224b">
+</head>
+<body>
+<main id="sec-worklog"><h1>업무일지</h1><div id="wlRoot"></div></main>
+<script src="worklog.js?v=20261224b"></script>
+</body>
+</html>
