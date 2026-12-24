@@ -4,7 +4,7 @@
 (() => {
   const API = 'https://price-scraper-iota.vercel.app/api/worklog', DAY = 864e5;
   const TEAMS = [ // [묶음 이름, 사람들]
-    { id: 'stay', name: '숙박팀', groups: [['', [['insung', '이인성', '팀장'], ['yuju', '오유주', '과장'], ['taeho', '윤태호', '과장'], ['jeongyeon', '한정연', '대리']]]] },
+    { id: 'stay', name: '숙박팀', groups: [['', [['insung', '이인성', '팀장'], ['yuju', '오유주', '과장'], ['taeho', '양태호', '과장'], ['jeongyeon', '한정연', '대리']]]] },
     { id: 'settle', name: '정산파트', groups: [['', [['yunsang', '이윤상', '대리'], ['yunseo', '오윤서', '과장']]]], ex: { done: '- 11월 정산서 발송: 2개 업체 답변 대기', plan: '- 답변 온 업체부터 세금계산서 확인', issue: '- 정산 금액이 다른 업체 1개, 26일까지 확인 필요' } },
     { id: 'leisure', name: '레저총판팀', groups: [['레저', [['haegyu', '박해규', '과장'], ['mingyeong', '권민경', '사원'], ['juyeong', '박주영', '사원']]], ['총판', [['jihye', '남지혜', '대리'], ['nuri', '정누리', '사원']]]], ex: { done: '- 눈썰매장 1월 판매가 협의: 답변 대기', plan: '- 판매가 확정되면 상품 등록', issue: '- 12/30 입장권 수량 부족, 26일까지 결정 필요' } },
   ];
