@@ -9,8 +9,8 @@
   // 선택·슬라이더와 기본값
   const OPTS = { bnDesign: 'photo', bnStyle: 'veil', bnPal: 'cream', bnLogo: 'dark', bnLay: 'fade', bnAlign: 'left', bnDim: '60' };
   // 사진형 레이아웃·색 — 새 숙소마다 돌려 가며 시작해 배너가 매번 같아 보이지 않게 한다
-  const STYLES = { veil: '사진 위 글자', split: '반반', frame: '액자', center: '가운데 정렬', card: '떠 있는 카드', arch: '아치 창', post: '엽서', ticket: '승차권' };
-  const PANEL = ['split', 'frame', 'card', 'arch', 'post', 'ticket']; // 색 판을 쓰는 레이아웃
+  const STYLES = { veil: '사진 위 글자', split: '반반', frame: '액자', center: '가운데 정렬', card: '떠 있는 카드', arch: '아치 창', post: '엽서', ticket: '승차권', wave: '물결', circle: '둥근 창', film: '필름', shop: '가게 차양', diary: '다이어리' };
+  const PANEL = ['split', 'frame', 'card', 'arch', 'post', 'ticket', 'wave', 'circle', 'film', 'shop', 'diary']; // 색 판을 쓰는 레이아웃
   const PALS = {
     cream: { n: '크림', bg: '#F5ECDD', ink: '#2A2118', en: '#A0703F', em: '#D2452B', bdbg: '#2A2118', bdink: '#fff', light: 1 },
     sky: { n: '하늘', bg: '#DDEBF6', ink: '#11304F', en: '#3F6E9A', em: '#1E5FD0', bdbg: '#1E5FD0', bdink: '#fff', light: 1 },
@@ -20,11 +20,13 @@
     wine: { n: '와인', bg: '#470F1F', ink: '#FFF6EE', en: '#EBC7AE', em: '#FFC3A0', bdbg: '#FBE6D6', bdink: '#470F1F' },
     citrus: { n: '귤', bg: '#FFC95E', ink: '#38200A', en: '#874009', em: '#B92C06', bdbg: '#1F5137', bdink: '#fff', light: 1 },
     sea: { n: '겨울 바다', bg: '#093D48', ink: '#F3FBFA', en: '#A8DAD5', em: '#FFB48C', bdbg: '#FFB48C', bdink: '#093D48' },
+    mint: { n: '민트', bg: '#CDEBDD', ink: '#12382C', en: '#2F7059', em: '#C2341F', bdbg: '#12382C', bdink: '#fff', light: 1 },
+    lilac: { n: '라벤더', bg: '#E4DCF5', ink: '#2A1D4A', en: '#6B52A3', em: '#5B2FC0', bdbg: '#5B2FC0', bdink: '#fff', light: 1 },
   };
   const ST = Object.keys(STYLES), PK_ = Object.keys(PALS);
   const style = () => $('bnStyle').value, pal = () => PALS[$('bnPal').value] || PALS.cream;
   const usesPal = () => PANEL.includes(style());
-  function nextCombo() { // 지난번 다음 조합 (8×8 을 고르게 돈다)
+  function nextCombo() { // 지난번 다음 조합 (레이아웃×색을 고르게 돈다)
     let n = 0; try { n = +localStorage.getItem('nbdb-banner-rot') || 0; localStorage.setItem('nbdb-banner-rot', n + 1); } catch (e) {}
     return { bnStyle: ST[n % ST.length], bnPal: PK_[(n * 2 + Math.floor(n / ST.length)) % PK_.length] };
   }
@@ -38,6 +40,7 @@
 
   let cur = null, photos = [], pick = 0, color = 'green', seq = 0;
   let img = null, layer = { pc: null, mo: null }; // 지금 사진, 글자층(투명 배경)
+  let sides = [], sideAt = 0; // 필름: 옆 사진 두 장, 몇 번째 사진부터 쓸지
   let view = { pc: null, mo: null }; // 사진 위치 { z: 확대 %, fx·fy: 기준점에 놓인 사진 속 위치(0~1) }, null = 처음 위치
 
   const viaProxy = (u) => (/^(data|blob):/.test(u) || /^https:\/\/cdn\.nolbal\.com\//.test(u) || u.startsWith(API + '/sogu?') ? u : `${API}/img?url=${encodeURIComponent(u)}`);
@@ -197,7 +200,9 @@
     const [W, H] = SIZE[kind], pc = kind === 'pc', ph = isPhoto(), iw = img.naturalWidth, ih = img.naturalHeight;
     const veil = ph && style() === 'veil';
     const box = !ph ? (pc ? [1040, 0, 880, 400] : [0, 0, 750, 236]) : veil ? (pc && $('bnLay').value === 'fade' ? [760, 0, 1160, 400] : [0, 0, W, H])
-      : ({ split: pc ? [820, 0, 1100, 400] : [0, 0, 750, 280], frame: pc ? [960, 40, 620, 320] : [40, 32, 670, 250], arch: pc ? [942, 32, 658, 368] : [40, 26, 670, 264], post: pc ? [356, 58, 556, 284] : [54, 46, 500, 214], ticket: pc ? [936, 34, 520, 332] : [28, 24, 694, 232] }[style()] || [0, 0, W, H]);
+      : ({ split: pc ? [820, 0, 1100, 400] : [0, 0, 750, 280], frame: pc ? [960, 40, 620, 320] : [40, 32, 670, 250], arch: pc ? [942, 32, 658, 368] : [40, 26, 670, 264], post: pc ? [356, 58, 556, 284] : [54, 46, 500, 214], ticket: pc ? [936, 34, 520, 332] : [28, 24, 694, 232],
+        wave: pc ? [820, 0, 1100, 400] : [0, 0, 750, 300], circle: pc ? [1010, 0, 580, 400] : [115, 0, 520, 284], film: pc ? [924, 92, 340, 216] : [244, 62, 262, 184],
+        shop: pc ? [960, 84, 620, 292] : [40, 74, 670, 204], diary: pc ? [980, 52, 560, 296] : [110, 42, 530, 222] }[style()] || [0, 0, W, H]);
     const base = Math.max(box[2] / iw, box[3] / ih); // 100% = 칸을 꽉 채우는 크기
     const least = !veil ? base : pc ? H / ih : W / iw;
     const min = Math.ceil((least / base) * 100 - 1e-6);
@@ -262,7 +267,7 @@
     } else { L.up = 0; if (usesPal() && isPhoto()) { g.fillStyle = pal().bg; g.fillRect(0, 0, W, H); } }
     g.drawImage(L.c, 0, 0, W, H);
   }
-  // 사진 위 글자 외의 레이아웃: 색 판·사진 카드·가운데 테두리·아치 창·엽서·승차권·떠 있는 카드
+  // 사진 위 글자 외의 레이아웃: 색 판·사진 카드·가운데 테두리·아치 창·엽서·승차권·물결·둥근 창·필름·차양·다이어리·떠 있는 카드
   function paintStyle(g, kind, p) {
     const [W, H] = SIZE[kind], pc = kind === 'pc', P = pal(), dim = +$('bnDim').value / 100, st = style();
     const photo = (clip) => { g.save(); g.beginPath(); clip(); g.clip(); g.drawImage(img, p.x, p.y, p.dw, p.dh); g.restore(); };
@@ -335,6 +340,68 @@
       const [bx, by, bw, bh] = pc ? [1512, 72, 56, 256] : [640, 312, 48, 228], bars = [3, 2, 1, 2, 4, 2, 1, 1, 2, 3, 1, 2, 3, 1, 1, 2, 4, 1, 2, 2, 1, 3, 2, 1, 3, 2, 1, 1, 4, 2, 2, 1, 1, 2, 3], u = bh / bars.reduce((a, b) => a + b);
       g.fillStyle = P.ink;
       bars.reduce((t, n, i) => { if (i % 2 === 0) g.fillRect(bx, by + t * u, bw, n * u); return t + n; }, 0);
+    } else if (st === 'wave') { // 물결 세 겹이 사진 위로 밀려온 모양
+      g.fillStyle = P.bg; g.fillRect(0, 0, W, H);
+      photo(() => g.rect(...p.box));
+      const edge = (off, ph) => { // PC 는 세로 물결(왼쪽이 색 판), 모바일은 가로 물결(아래가 색 판)
+        g.beginPath();
+        if (pc) { g.moveTo(0, 0); for (let y = 0; y <= H; y += 4) g.lineTo(868 + off + Math.sin(y / 62 + ph) * 26, y); g.lineTo(0, H); }
+        else { g.moveTo(0, H); for (let x = 0; x <= W; x += 5) g.lineTo(x, 270 - off + Math.sin(x / 92 + ph) * 14); g.lineTo(W, H); }
+        g.closePath(); g.fill();
+      };
+      const u = pc ? 1 : 0.62;
+      g.globalAlpha = 0.45; g.fillStyle = P.en; edge(64 * u, 1.5);
+      g.globalAlpha = 0.9; g.fillStyle = P.em; edge(30 * u, 0.7);
+      g.globalAlpha = 1; g.fillStyle = P.bg; edge(0, 0);
+    } else if (st === 'circle') { // 큰 동그라미 사진 + 둘레로 퍼지는 고리 (모바일은 위에서 내려온 반원)
+      g.fillStyle = P.bg; g.fillRect(0, 0, W, H);
+      const [cx, cy, r] = pc ? [1300, 200, 262] : [375, 20, 250];
+      g.save(); g.beginPath(); g.rect(0, 0, W, pc ? H : 292); g.clip(); // 모바일은 고리가 글자 위로 지나가지 않게
+      g.strokeStyle = P.en; g.lineWidth = 2;
+      [0, 1, 2, 3, 4, 5].forEach((i) => { g.globalAlpha = 0.5 - i * 0.075; g.beginPath(); g.arc(cx, cy, r + 46 + i * (pc ? 52 : 34), pc ? -Math.PI / 2 : 0, pc ? Math.PI / 2 : Math.PI); g.stroke(); });
+      g.restore(); g.fillStyle = P.em; g.beginPath(); g.arc(cx, cy, r + 14, 0, Math.PI * 2); g.fill();
+      photo(() => g.arc(cx, cy, r, 0, Math.PI * 2));
+      const dot = (x, y, q, c) => { g.fillStyle = c; g.beginPath(); g.arc(x, y, q, 0, Math.PI * 2); g.fill(); };
+      if (pc) { dot(1616, 92, 20, P.em); dot(1672, 262, 11, P.en); } else { dot(668, 150, 17, P.em); dot(86, 196, 10, P.en); }
+    } else if (st === 'film') { // 필름 한 줄에 사진 세 장 (고른 사진 + 옆 사진 두 장)
+      g.fillStyle = P.bg; g.fillRect(0, 0, W, H);
+      const [x, y, w, h] = p.box, gap = 12, top = y - 42, hh = h + 84, x0 = pc ? x - 20 : 0;
+      shadow(() => { g.fillStyle = '#17181C'; g.beginPath(); g.roundRect(x0, top, W - x0 + 30, hh, pc ? [8, 0, 0, 8] : 0); g.fill(); });
+      g.fillStyle = P.bg;
+      for (let i = x0 + 14; i < W; i += 34) [top + 12, top + hh - 28].forEach((q) => { g.beginPath(); g.roundRect(i, q, 18, 16, 4); g.fill(); });
+      photo(() => g.roundRect(x, y, w, h, 4));
+      (pc ? [x + w + gap, x + (w + gap) * 2] : [x - w - gap, x + w + gap]).forEach((X, i) => {
+        const s = sides[i] || img, k = Math.max(w / s.naturalWidth, h / s.naturalHeight), dw = s.naturalWidth * k, dh = s.naturalHeight * k;
+        g.save(); g.beginPath(); g.roundRect(X, y, w, h, 4); g.clip(); g.drawImage(s, X + (w - dw) / 2, y + (h - dh) / 2, dw, dh); g.restore();
+      });
+    } else if (st === 'shop') { // 줄무늬 차양 아래 진열창
+      g.fillStyle = P.bg; g.fillRect(0, 0, W, H);
+      const [x, y, w, h] = p.box, s = pc ? 60 : 50, t = pc ? 30 : 28; // s = 줄 하나 폭, t = 곧은 부분 높이
+      shadow(() => { g.fillStyle = '#fff'; g.beginPath(); g.roundRect(x - 10, y - 10, w + 20, h + 20, 8); g.fill(); });
+      photo(() => g.rect(x, y, w, h));
+      g.fillStyle = P.ink; g.beginPath(); g.roundRect(x - 26, y + h + 6, w + 52, 12, 4); g.fill();
+      g.save(); g.shadowColor = 'rgba(0,0,0,.25)'; g.shadowBlur = 12; g.shadowOffsetY = 5;
+      for (let i = 0; i * s < W; i++) { g.fillStyle = i % 2 ? '#fff' : P.em; g.beginPath(); g.moveTo(i * s, 0); g.lineTo((i + 1) * s, 0); g.lineTo((i + 1) * s, t); g.arc((i + 0.5) * s, t, s / 2, 0, Math.PI); g.closePath(); g.fill(); }
+      g.restore();
+    } else if (st === 'diary') { // 모눈 다이어리에 마스킹테이프로 붙인 사진
+      g.fillStyle = P.bg; g.fillRect(0, 0, W, H);
+      g.save(); g.strokeStyle = P.en; g.globalAlpha = 0.2; g.lineWidth = 1; g.beginPath();
+      for (let i = 20.5; i < W; i += 32) { g.moveTo(i, 0); g.lineTo(i, H); }
+      for (let i = 20.5; i < H; i += 32) { g.moveTo(0, i); g.lineTo(W, i); }
+      g.stroke(); g.restore();
+      const [x, y, w, h] = p.box, m = 12;
+      g.save(); g.translate(x + w / 2, y + h / 2); g.rotate(Math.PI / 72); g.translate(-(x + w / 2), -(y + h / 2));
+      shadow(() => { g.fillStyle = '#fff'; g.fillRect(x - m, y - m, w + m * 2, h + m * 2); });
+      photo(() => g.rect(x, y, w, h));
+      const tape = (tx, ty, a) => { // 반투명 줄무늬 테이프
+        const L = pc ? 132 : 108, T = 32;
+        g.save(); g.translate(tx, ty); g.rotate(a); g.globalAlpha = 0.86; g.fillStyle = P.em; g.fillRect(-L / 2, -T / 2, L, T);
+        g.beginPath(); g.rect(-L / 2, -T / 2, L, T); g.clip(); g.globalAlpha = 0.3; g.strokeStyle = '#fff'; g.lineWidth = 6;
+        for (let i = -L; i < L; i += 18) { g.beginPath(); g.moveTo(i, T); g.lineTo(i + T * 2, -T); g.stroke(); }
+        g.restore();
+      };
+      tape(x + 6, y + 4, -0.7); tape(x + w - 6, y + 4, 0.7);
+      g.restore();
     } else { // card
       g.drawImage(img, p.x, p.y, p.dw, p.dh);
       if (dim) { g.fillStyle = `rgba(0,0,0,${(0.25 * dim).toFixed(3)})`; g.fillRect(0, 0, W, H); }
@@ -419,6 +486,15 @@
     } finally { host.remove(); }
   }
 
+  // 필름의 옆 사진: 고른 사진 다음부터 크기가 충분한 가로 사진 두 장. 모자라면 고른 사진으로 채운다
+  async function sidePhotos() {
+    if (!isPhoto() || style() !== 'film' || photos.length < 2) return [];
+    const near = Array.from({ length: Math.min(photos.length - 1, 12) }, (_, i) => photos[(pick + 1 + i) % photos.length]);
+    const got = (await Promise.all(near.map((p) => Promise.race([image(p.url), new Promise((ok) => setTimeout(ok, 8000))]).catch(() => null))))
+      .filter((i) => i && i.naturalWidth >= 500 && i.naturalWidth / i.naturalHeight >= 1.15);
+    return got.length ? [0, 1].map((i) => got[(sideAt * 2 + i) % got.length]) : [];
+  }
+
   let timer = null, job = Promise.resolve();
   function later(wait) { if (!cur) return; seq++; busy(true); clearTimeout(timer); timer = setTimeout(draw, wait); }
   function busy(b) { ['bnDown', 'bnDownPc', 'bnDownMo'].forEach((id) => { $(id).disabled = b; }); }
@@ -431,9 +507,9 @@
       try {
         await loadLib();
         const src = photos[pick] && photos[pick].url;
-        const [i, pc, mo] = await Promise.all([src ? image(src) : null, make('pc'), make('mo')]), r = { pc, mo };
+        const [i, pc, mo, sd] = await Promise.all([src ? image(src) : null, make('pc'), make('mo'), sidePhotos()]), r = { pc, mo };
         if (my !== seq) return;
-        img = i; layer = r;
+        img = i; layer = r; sides = sd;
         paint('pc'); paint('mo'); notes();
         $('bnEmpty').hidden = true; $('bnViews').hidden = false;
         busy(false);
@@ -450,7 +526,7 @@
   const KEY = (pk) => 'nbdb-banner-' + pk;
   function remember() {
     if (!cur) return;
-    const v = { color, photo: photos[pick] && !/^blob:/.test(photos[pick].url) ? photos[pick].url : '', dateOn: $('bnDateOn').checked, view };
+    const v = { color, photo: photos[pick] && !/^blob:/.test(photos[pick].url) ? photos[pick].url : '', dateOn: $('bnDateOn').checked, view, sideAt };
     Object.keys(OPTS).forEach((f) => { v[f] = $(f).value; });
     FIELDS.forEach((f) => { v[f] = $(f).value; });
     try { localStorage.setItem(KEY(cur.pk), JSON.stringify(v)); } catch (e) {}
@@ -461,7 +537,7 @@
     Object.keys(OPTS).forEach((f) => { $(f).value = (v && v[f]) || (combo && combo[f]) || OPTS[f]; });
     $('bnDateOn').checked = !!(v && v.dateOn);
     which();
-    color = (v && v.color) || 'green';
+    color = (v && v.color) || 'green'; sideAt = (v && v.sideAt) || 0;
     pick = photos.findIndex((p) => v && p.url === v.photo);
     if (pick < 0) pick = Math.max(0, photos.findIndex((p) => p.url === cur.bestUrl));
     // 올린 사진에 맞춰 둔 위치는 다른 사진에 쓰지 않는다
@@ -577,6 +653,7 @@
     $('bnStyle').value = s; $('bnPal').value = c; home(); which(); changed();
     msg('bnMsg2', `${STYLES[s]}${PANEL.includes(s) ? ' · ' + PALS[c].n : ''} 스타일로 바꿨어요.`);
   });
+  $('bnSide').addEventListener('click', () => { if (!cur) return; sideAt++; changed(); });
   $('bnLay').addEventListener('input', () => { view.pc = null; });
   [...FIELDS, ...Object.keys(OPTS), 'bnDateOn'].forEach((f) => $(f).addEventListener('input', changed));
   $('bnDesign').addEventListener('input', which);
