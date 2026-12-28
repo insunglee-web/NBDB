@@ -1,10 +1,17 @@
-// 스마트스토어 공동구매 배너 (사진형 기본 · 쿠폰형) — 숙소 PK → PC 1920×400 · 모바일 750×600 PNG
-// 숙소명·지역·시설·사진은 놀발 데이터, 기간은 프로모션 관리의 공구 일정. 쿠폰 할인은 데이터에 없으므로 직접 입력한 것만 쓴다(지어내지 않음).
+// 공동구매 · 슈퍼놀딜 배너 (탭 2개, 사진형 기본 · 쿠폰형) — 숙소 PK → PC 1920×400 · 모바일 750×600 PNG
+// 숙소명·지역·시설·사진은 놀발 데이터, 기간은 프로모션 관리의 공구·슈퍼놀딜 일정. 쿠폰 할인은 데이터에 없으므로 직접 입력한 것만 쓴다(지어내지 않음).
 (function () {
   const $ = (id) => document.getElementById(id);
   const API = Sogu.API;
   const SIZE = { pc: [1920, 400], mo: [750, 600] };
-  const FILE = { pc: '쿠폰다운로드_PC_1920x400.png', mo: '쿠폰다운로드_모바일_750x600.png' };
+  // 탭별로 다른 것: 제목·기간 일정·파일 이름·기억 칸 (디자인·색·사진 기능은 같다)
+  const MODES = {
+    gong: { n: '공동구매', plan: '공구', type: /공구/, head: '공동구매 특가', badge: '한정 수량 · 놀이의발견 단독', file: '쿠폰다운로드', key: 'nbdb-banner-' },
+    nol: { n: '슈퍼놀딜', plan: '슈퍼놀딜', type: /^슈퍼놀딜$/, head: '슈퍼놀딜 특가', badge: '', file: '슈퍼놀딜', key: 'nbdb-banner-nol-' },
+  };
+  let mode = 'gong'; try { if (localStorage.getItem('nbdb-banner-mode') === 'nol') mode = 'nol'; } catch (e) {}
+  const M = () => MODES[mode];
+  const FILE = { pc: '_PC_1920x400.png', mo: '_모바일_750x600.png' };
   const FIELDS = ['bnWho', 'bnName', 'bnSub', 'bnDate', 'bnOff1', 'bnCond1', 'bnOff2', 'bnCond2', 'bnGo', 'bnEn', 'bnHead', 'bnBadge'];
   // 선택·슬라이더와 기본값
   const OPTS = { bnDesign: 'photo', bnStyle: 'veil', bnPal: 'cream', bnLogo: 'dark', bnLay: 'fade', bnAlign: 'left', bnDim: '60' };
@@ -46,12 +53,14 @@
   const viaProxy = (u) => (/^(data|blob):/.test(u) || /^https:\/\/cdn\.nolbal\.com\//.test(u) || u.startsWith(API + '/sogu?') ? u : `${API}/img?url=${encodeURIComponent(u)}`);
   const json = (u) => fetch(u).then((r) => r.json());
 
-  // 오늘 진행 중이거나 가장 가까운 공구 일정 (한 일정에 PK가 여러 개 적힌 경우 포함)
-  function gongguOf(items, pk) {
+  // 오늘 진행 중이거나 가장 가까운 일정 (한 일정에 PK가 여러 개 적힌 경우 포함)
+  // 슈퍼놀딜은 PK가 안 적힌 일정이 많아, PK 칸이 빈 일정은 시설명이 똑같을 때만 쓴다
+  const same = (x) => String(x || '').replace(/^(\s*\[[^\]]*\])+/, '').replace(/\s+/g, '');
+  function planOf(items, pk, name) {
     const today = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
-    return (items || [])
-      .filter((x) => String(x.pk || '').split(/\D+/).includes(pk) && /공구/.test(x.type || '') && x.start && x.end >= today && !/불가|취소/.test(x.confirm || ''))
-      .sort((a, b) => a.start.localeCompare(b.start))[0] || null;
+    const l = (items || []).filter((x) => M().type.test(x.type || '') && x.start && x.end >= today && !/불가|취소/.test(x.confirm || '')).sort((a, b) => a.start.localeCompare(b.start));
+    return l.find((x) => String(x.pk || '').split(/\D+/).includes(pk))
+      || (mode === 'nol' && same(name) && l.find((x) => !/\d/.test(x.pk || '') && same(x.facility) === same(name))) || null;
   }
   // 영문 한 줄: 지역 + 계절 (숙소 영문명은 데이터에 없어서 지어내지 않는다)
   const EN = { 서울: 'Seoul', 부산: 'Busan', 대구: 'Daegu', 인천: 'Incheon', 광주광역: 'Gwangju', 대전: 'Daejeon', 울산: 'Ulsan', 세종: 'Sejong', 제주: 'Jeju', 서귀포: 'Seogwipo',
@@ -77,7 +86,7 @@
       bnSub: [d.region, ...fac.slice(0, 2)].filter(Boolean).join(' · '),
       bnDate: promo ? `${Sogu.md(promo.start)} ~ ${Sogu.md(promo.end)}` : '',
       bnGo: '쿠폰 다운로드',
-      bnEn: enOf(d.region, promo && promo.start), bnHead: '공동구매 특가', bnBadge: '한정 수량 · 놀이의발견 단독',
+      bnEn: enOf(d.region, promo && promo.start), bnHead: M().head, bnBadge: M().badge,
     };
   }
   // 빈칸 = 자동, '없음' = 빼기
@@ -104,11 +113,11 @@
     const two = cps.length > 1;
     const cp = ([o, c]) => {
       const no = `<div class="bn-no" data-fit>${offHtml(o)}</div>`, cd = c ? `<div class="bn-cd">${br(c)}</div>` : '';
-      return `<div class="bn-cp"><div class="bn-lb">공동구매 전용</div>${pc ? no + cd : `<div class="bn-rw">${no}${cd}</div>`}</div>`;
+      return `<div class="bn-cp"><div class="bn-lb">${M().n} 전용</div>${pc ? no + cd : `<div class="bn-rw">${no}${cd}</div>`}</div>`;
     };
     const s = sub ? `<div class="bn-sb" data-fit>${flat(sub)}</div>` : '', d = date ? `<div class="bn-dt">${esc(date)}</div>` : '';
     return `<div class="bn bn-${kind}" data-c="${color}">
-      <div class="bn-tx"><div class="bn-eb" data-fit>${who ? esc(who) + ' × ' : ''}놀이의발견 공동구매</div>
+      <div class="bn-tx"><div class="bn-eb" data-fit>${who ? esc(who) + ' × ' : ''}놀이의발견 ${M().n}</div>
         <div class="bn-nm" data-name>${pc ? br(val('bnName')) : flat(val('bnName'))}</div>
         ${pc ? s + d : `<div class="bn-ln" data-fit>${d}${s.replace(' data-fit', '')}</div>`}</div>
       <div class="bn-tk${two ? ' two' : ''}"><div class="bn-cps">${cps.map(cp).join('')}</div>
@@ -523,7 +532,7 @@
   function colors() { document.querySelectorAll('#bnColors button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.c === color)); }
 
   // 입력은 이 브라우저에 PK별로 기억 (올린 사진은 기억하지 않음)
-  const KEY = (pk) => 'nbdb-banner-' + pk;
+  const KEY = (pk) => M().key + pk;
   function remember() {
     if (!cur) return;
     const v = { color, photo: photos[pick] && !/^blob:/.test(photos[pick].url) ? photos[pick].url : '', dateOn: $('bnDateOn').checked, view, sideAt };
@@ -535,7 +544,7 @@
     FIELDS.forEach((f) => { $(f).value = (v && v[f]) || ''; });
     const combo = v && v.bnStyle ? null : nextCombo(); // 처음(또는 예전에 저장한) 숙소는 지난번과 다른 조합으로
     Object.keys(OPTS).forEach((f) => { $(f).value = (v && v[f]) || (combo && combo[f]) || OPTS[f]; });
-    $('bnDateOn').checked = !!(v && v.dateOn);
+    $('bnDateOn').checked = v ? !!v.dateOn : mode === 'nol'; // 슈퍼놀딜은 기간을 넣은 채로 시작
     which();
     color = (v && v.color) || 'green'; sideAt = (v && v.sideAt) || 0;
     pick = photos.findIndex((p) => v && p.url === v.photo);
@@ -548,6 +557,7 @@
   // 디자인에 맞는 입력칸만 보이기
   function which() {
     document.querySelectorAll('#sec-banner [data-d]').forEach((e) => { e.hidden = e.dataset.d !== $('bnDesign').value; });
+    document.querySelectorAll('#sec-banner [data-m]').forEach((e) => { e.hidden = e.dataset.m !== mode; });
     document.querySelectorAll('#sec-banner [data-st]').forEach((e) => { e.hidden = !e.dataset.st.split(' ').includes(style()); });
   }
 
@@ -562,6 +572,33 @@
     return (list[Math.max(0, k)] || {}).url;
   }
 
+  // 불러온 숙소를 지금 탭의 자동 문구·일정·지난 입력으로 채운다
+  function fill() {
+    const { pk, detail, promo } = cur, g = planOf(promo && promo.items, pk, detail.name), n = M().plan;
+    cur.auto = autoOf(detail, g);
+    $('bnName').placeholder = cur.auto.bnName; $('bnSub').placeholder = cur.auto.bnSub || '예: 강원 양양 · 실내수영장';
+    $('bnDate').placeholder = cur.auto.bnDate || '예: 12.14(월) ~ 12.18(금)';
+    $('bnEn').placeholder = cur.auto.bnEn;
+    let v = null; try { v = JSON.parse(localStorage.getItem(KEY(pk))); } catch (e) {}
+    apply(v);
+    const old = v && ['bnDate', 'bnOff1', 'bnCond1', 'bnOff2', 'bnCond2'].some((f) => v[f]);
+    msg('bnMsg', `${cur.auto.bnName} · 사진 ${photos.length}장 · ` + (g ? `${n} 일정 ${cur.auto.bnDate}` : !promo ? `${n} 일정을 불러오지 못했어요. 기간은 직접 넣어 주세요.` : `등록된 ${n} 일정이 없어요. 기간은 직접 넣어 주세요.`)
+      + (old ? ' · 지난번에 쓴 쿠폰·기간을 그대로 넣었으니 이번에도 맞는지 확인해 주세요.' : ''));
+  }
+  // 탭 (공동구매 · 슈퍼놀딜)
+  function showMode() {
+    document.querySelectorAll('#bnMode button').forEach((b) => { const on = b.dataset.mode === mode; b.classList.toggle('active', on); b.setAttribute('aria-pressed', on); });
+    $('bnHead').placeholder = M().head; $('bnBadge').placeholder = M().badge || '비워 두면 안 들어가요';
+    which();
+  }
+  function setMode(m) {
+    if (m === mode) return;
+    remember(); mode = m; // 지금 탭에 넣은 것은 그 탭에 남긴다
+    try { localStorage.setItem('nbdb-banner-mode', m); } catch (e) {}
+    showMode();
+    if (cur) { fill(); later(0); }
+  }
+
   let loading = 0;
   async function load() {
     const pk = $('bnPk').value.trim(), my = ++loading;
@@ -573,7 +610,6 @@
         json(`${API}/stay-detail?id=${pk}&days=1`), json(`${API}/promotions`).catch(() => null), json(`${API}/sogu?pk=${pk}`).catch(() => null)]);
       if (my !== loading) return;
       if (!d.ok) throw new Error(d.error || '숙소 정보를 불러오지 못했어요.');
-      const g = gongguOf(promo && promo.items, pk);
       photos.forEach((p) => { if (/^blob:/.test(p.url)) URL.revokeObjectURL(p.url); });
       imgCache.clear();
       photos = [...(d.detail.images || []).map((url) => ({ url })),
@@ -581,16 +617,9 @@
       cur = null; // 사진을 고르는 동안 이전 숙소 입력이 섞이지 않게
       const bestUrl = await bestPhoto(photos);
       if (my !== loading) return;
-      cur = { pk, bestUrl, auto: autoOf(d.detail, g) };
-      $('bnName').placeholder = cur.auto.bnName; $('bnSub').placeholder = cur.auto.bnSub || '예: 강원 양양 · 실내수영장';
-      $('bnDate').placeholder = cur.auto.bnDate || '예: 12.14(월) ~ 12.18(금)';
-      $('bnEn').placeholder = cur.auto.bnEn;
-      let v = null; try { v = JSON.parse(localStorage.getItem(KEY(pk))); } catch (e) {}
-      apply(v);
+      cur = { pk, bestUrl, detail: d.detail, promo };
+      fill();
       $('bnFields').hidden = false;
-      const old = v && ['bnDate', 'bnOff1', 'bnCond1', 'bnOff2', 'bnCond2'].some((f) => v[f]);
-      msg('bnMsg', `${cur.auto.bnName} · 사진 ${photos.length}장 · ` + (g ? `공구 일정 ${cur.auto.bnDate}` : !promo ? '공구 일정을 불러오지 못했어요. 기간은 직접 넣어 주세요.' : '등록된 공구 일정이 없어요. 기간은 직접 넣어 주세요.')
-        + (old ? ' · 지난번에 쓴 쿠폰·기간을 그대로 넣었으니 이번에도 맞는지 확인해 주세요.' : ''));
       draw();
     } catch (e) { if (my === loading) msg('bnMsg', '불러오기 실패: ' + (e.message || e), true); }
     finally { if (my === loading) $('bnLoad').disabled = false; }
@@ -599,7 +628,7 @@
   async function save(k) {
     const blob = await new Promise((ok) => $(CV[k]).toBlob(ok, 'image/png'));
     if (!blob) return msg('bnMsg2', 'PNG 저장에 실패했어요. 다시 눌러 주세요.', true);
-    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = FILE[k];
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = M().file + FILE[k];
     document.body.append(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 20000);
   }
@@ -642,6 +671,8 @@
   const home = () => { view = { pc: null, mo: null }; };
   // 글자를 치는 동안은 잠깐 기다렸다 한 번에, 고르기·버튼은 바로
   const changed = (e) => { remember(); later(e && e.target && e.target.matches('input[type=text]') ? 250 : 0); };
+  $('bnMode').addEventListener('click', (e) => { const b = e.target.closest('[data-mode]'); if (b) setMode(b.dataset.mode); });
+  showMode();
   $('bnLoad').addEventListener('click', load);
   $('bnPk').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); load(); } });
   // 디자인·PC 사진 배치가 바뀌면 사진 칸이 달라지므로 위치를 처음으로

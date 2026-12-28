@@ -1569,9 +1569,10 @@ html{scroll-padding-top:calc(var(--headH, 68px) + 8px);}
       <div id="dtRender" aria-hidden="true"></div>
     </div>
 
-    <!-- 배너제작: 스마트스토어 공동구매 쿠폰 배너 (엔진·화면: banner/banner.js, 템플릿: banner/banner.css) -->
+    <!-- 배너제작: 공동구매 · 슈퍼놀딜 배너, 탭 2개 (엔진·화면: banner/banner.js, 템플릿: banner/banner.css) -->
     <div class="section" id="sec-banner">
-      <div class="section-title"><span class="num">21</span>배너제작 (스마트스토어 공동구매 · PK → PC·모바일 PNG)</div>
+      <div class="section-title"><span class="num">21</span>배너제작 (공동구매 · 슈퍼놀딜, PK → PC·모바일 PNG)</div>
+      <div class="seg" id="bnMode" role="group" aria-label="배너 종류" style="width:max-content; margin-bottom:14px"><button type="button" class="seg-btn active" data-mode="gong" aria-pressed="true">공동구매</button><button type="button" class="seg-btn" data-mode="nol" aria-pressed="false">슈퍼놀딜</button></div>
       <div class="su-app">
         <form class="su-panel" autocomplete="off" onsubmit="return false">
           <h4>① 숙소 PK 번호</h4>
@@ -1582,7 +1583,7 @@ html{scroll-padding-top:calc(var(--headH, 68px) + 8px);}
           <p class="su-msg" id="bnMsg" role="status"></p>
           <div id="bnFields" hidden>
             <h4>② 디자인</h4>
-            <select id="bnDesign" aria-label="디자인"><option value="photo">사진형 (공동구매 특가)</option><option value="coupon">쿠폰형 (할인 쿠폰 카드)</option></select>
+            <select id="bnDesign" aria-label="디자인"><option value="photo">사진형 (특가 배너)</option><option value="coupon">쿠폰형 (할인 쿠폰 카드)</option></select>
             <div data-d="photo">
               <div class="bn-2">
                 <label class="bn-f">레이아웃<select id="bnStyle"><option value="veil">사진 위 글자</option><option value="split">반반 (색 판 + 사진)</option><option value="frame">액자 (사진 카드)</option><option value="center">가운데 정렬</option><option value="card">떠 있는 카드</option><option value="arch">아치 창 (창 세 칸 + 사진)</option><option value="post">엽서 (우표 사진 + 소인)</option><option value="ticket">승차권 (절취선 + 바코드)</option><option value="wave">물결 (물결 세 겹)</option><option value="circle">둥근 창 (동그라미 사진)</option><option value="film">필름 (사진 세 장)</option><option value="shop">가게 차양 (줄무늬 + 진열창)</option><option value="diary">다이어리 (테이프로 붙인 사진)</option></select></label>
@@ -1602,7 +1603,7 @@ html{scroll-padding-top:calc(var(--headH, 68px) + 8px);}
                 <input type="text" id="bnOff2" placeholder="두 번째 쿠폰 (선택)" aria-label="두 번째 쿠폰 할인">
                 <input type="text" id="bnCond2" placeholder="두 번째 조건 (선택)" aria-label="두 번째 쿠폰 조건">
               </div>
-              <p class="su-hint">스마트스토어에 실제로 등록한 쿠폰과 똑같이 넣어 주세요.</p>
+              <p class="su-hint"><span data-m="gong">스마트스토어에 </span>실제로 등록한 쿠폰과 똑같이 넣어 주세요.</p>
             </div>
             <h4>③ 문구</h4>
             <label class="bn-f" data-d="photo">영문 한 줄<input type="text" id="bnEn"></label>
@@ -1611,10 +1612,10 @@ html{scroll-padding-top:calc(var(--headH, 68px) + 8px);}
             <label class="bn-f" data-d="photo">알약 문구<input type="text" id="bnBadge" placeholder="한정 수량 · 놀이의발견 단독"></label>
             <label class="bn-f" data-d="coupon">한 줄 소개<input type="text" id="bnSub"></label>
             <label class="bn-f" data-d="coupon">버튼 문구<input type="text" id="bnGo" placeholder="쿠폰 다운로드"></label>
-            <label class="bn-f">인플루언서·채널 이름 (선택)<input type="text" id="bnWho" placeholder="넣으면 「OOO × 놀이의발견」"></label>
-            <label class="bn-f">공구 기간<input type="text" id="bnDate"></label>
+            <label class="bn-f" data-m="gong">인플루언서·채널 이름 (선택)<input type="text" id="bnWho" placeholder="넣으면 「OOO × 놀이의발견」"></label>
+            <label class="bn-f">기간<input type="text" id="bnDate"></label>
             <label class="bn-f" data-d="photo"><input type="checkbox" id="bnDateOn"> 배너에 기간도 넣기</label>
-            <p class="su-hint">비워 두면 흐린 글씨의 자동 문구가 들어가고, <code>없음</code>을 쓰면 빠져요. 한정 수량이나 단독 판매가 아니면 알약 문구를 바꿔 주세요.</p>
+            <p class="su-hint">비워 두면 흐린 글씨의 자동 문구가 들어가고, <code>없음</code>을 쓰면 빠져요.<span data-m="gong"> 한정 수량이나 단독 판매가 아니면 알약 문구를 바꿔 주세요.</span></p>
             <div data-d="photo">
               <h4>④ 배치</h4>
               <div class="bn-2">
@@ -6880,7 +6881,7 @@ loadData();
 })();
 </script>
 
-<script src="banner/banner.js?v=20261228b"></script>
+<script src="banner/banner.js?v=20261229a"></script>
 <script>
 // 상단 고정: 필터 줄이 화면 위에 붙었는지 보고 얇은 모양(.stuck)으로 바꾼다.
 (() => {
