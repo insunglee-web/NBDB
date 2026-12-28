@@ -741,8 +741,8 @@ html{scroll-padding-top:calc(var(--headH, 68px) + 8px);}
     </div>
     <button class="btn" onclick="resetFilters()">필터 초기화</button>
     <div class="seg" style="margin-left:auto;">
-      <button id="btnCancelExclude" class="seg-btn active" onclick="setCancelMode(false)">취소 미포함</button>
-      <button id="btnCancelInclude" class="seg-btn" onclick="setCancelMode(true)">취소 포함</button>
+      <button id="btnCancelExclude" class="seg-btn" onclick="setCancelMode(false)">취소 미포함</button>
+      <button id="btnCancelInclude" class="seg-btn active" onclick="setCancelMode(true)">취소 포함</button>
     </div>
   </div></div>
 
@@ -2536,12 +2536,12 @@ function inRange(d, start, end){ return !!d && (!start || d>=start) && (!end || 
 function fmtDateShort(d){ if(!d) return ''; return String(d.getFullYear())+'.'+String(d.getMonth()+1).padStart(2,'0')+'.'+String(d.getDate()).padStart(2,'0'); }
 
 // ---------------- GLOBAL FILTER STATE ----------------
-const FILTERS = { start: null, end: null, supplier: '', region: '', includeCancelled: false };
+const FILTERS = { start: null, end: null, supplier: '', region: '', includeCancelled: true }; // 처음 열 때는 「취소 포함」
 let VIEW = []; // DERIVED after date/supplier/region scope is applied
 let SCOPE = []; // DERIVED after supplier/region scope is applied, WITHOUT the date(조회기간) filter — used for MoM/YoY 비교, 월별 KPI, 연도별 쿠폰 집계 등 "조회기간 밖" 데이터가 필요한 계산
 
 // 취소 포함/미포함 토글에 따라 "집계에 포함할 행"을 반환.
-// 기본(미포함)일 때는 취소건을 제외한 순수 매출만 집계합니다.
+// 「취소 미포함」일 때는 취소건을 제외한 순수 매출만 집계합니다.
 function activeRows(rows){ return FILTERS.includeCancelled ? rows : rows.filter(r=>!r.cancelled); }
 
 function escapeHtml(s){ return (s||'').toString().replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
@@ -3148,7 +3148,7 @@ function computeAndRenderProduct(){
     bySup[k] = bySup[k] || {gmv:0,count:0,cancelled:0,netCount:0};
     bySup[k].count++;
     if(d.cancelled) bySup[k].cancelled++;
-    // 취소포함 토글이 켜져 있으면 취소건도 거래액/건수에 포함, 꺼져 있으면(기본) 취소건 제외
+    // 취소포함 토글이 켜져 있으면 취소건도 거래액/건수에 포함, 꺼져 있으면 취소건 제외
     if(FILTERS.includeCancelled || !d.cancelled){ bySup[k].gmv += d.price; bySup[k].netCount++; }
   });
   const supRows = Object.entries(bySup).map(([name,v])=>({
@@ -6925,7 +6925,7 @@ loadData();
 <script src="direct/direct.js?v=20261225"></script>
 <script src="worklog/worklog.js?v=20261224c"></script>
 <script>
-// 메뉴 묶음: 큰 메뉴(실적·판매 분석·가격·마케팅·제작·점검)를 누르면 그 안의 세부 탭만 보인다. 마지막에 본 탭을 기억.
+// 메뉴 묶음: 큰 메뉴(실적·판매 분석·가격·마케팅·제작·점검)를 누르면 그 안의 세부 탭만 보인다. 처음 열면 항상 Executive Summary 맨 위.
 (() => {
   const GROUPS = {
     perf: ['exec', 'kpi', 'sales'],
@@ -6937,7 +6937,6 @@ loadData();
   };
   const ORDER = Object.values(GROUPS).flat();
   const groupOf = (t) => Object.keys(GROUPS).find((g) => GROUPS[g].includes(t)) || 'perf';
-  const ls = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} } };
   const tabsEl = document.getElementById('tabs');
   const tabOf = (t) => tabsEl.querySelector(`.tab[data-tab="${t}"]`);
   // 세부 탭 순서를 묶음 순서대로
@@ -6958,14 +6957,15 @@ loadData();
     const t = e.target.closest('.tab'); if (!t) return;
     const g = groupOf(t.dataset.tab);
     last[g] = t.dataset.tab;
-    ls.set('nbdb-tab', t.dataset.tab);
     show(g);
   });
   // 주소 끝의 #worklog 같은 메뉴 이름이 있으면 그 탭부터 연다
   const byHash = () => { const h = location.hash.slice(1).toLowerCase(); return ORDER.includes(h) && tabOf(h) ? h : ''; };
   addEventListener('hashchange', () => { const h = byHash(); if (h) tabOf(h).click(); });
-  const saved = byHash() || ls.get('nbdb-tab');
-  const start = saved && tabOf(saved) ? saved : 'exec';
+  const start = byHash() || 'exec';
+  // 새로고침해도 이전 스크롤 위치로 돌아가지 않게
+  if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
+  if (!byHash()) scrollTo(0, 0);
   show(groupOf(start));
   if (start !== 'exec') tabOf(start).click();
 })();
