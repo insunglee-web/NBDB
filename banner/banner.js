@@ -9,8 +9,8 @@
   // 선택·슬라이더와 기본값
   const OPTS = { bnDesign: 'photo', bnStyle: 'veil', bnPal: 'cream', bnLogo: 'dark', bnLay: 'fade', bnAlign: 'left', bnDim: '60' };
   // 사진형 레이아웃·색 — 새 숙소마다 돌려 가며 시작해 배너가 매번 같아 보이지 않게 한다
-  const STYLES = { veil: '사진 위 글자', split: '반반', frame: '액자', center: '가운데 정렬', card: '떠 있는 카드', arch: '아치 창', post: '엽서' };
-  const PANEL = ['split', 'frame', 'card', 'arch', 'post']; // 색 판을 쓰는 레이아웃
+  const STYLES = { veil: '사진 위 글자', split: '반반', frame: '액자', center: '가운데 정렬', card: '떠 있는 카드', arch: '아치 창', post: '엽서', ticket: '승차권' };
+  const PANEL = ['split', 'frame', 'card', 'arch', 'post', 'ticket']; // 색 판을 쓰는 레이아웃
   const PALS = {
     cream: { n: '크림', bg: '#F5ECDD', ink: '#2A2118', en: '#A0703F', em: '#D2452B', bdbg: '#2A2118', bdink: '#fff', light: 1 },
     sky: { n: '하늘', bg: '#DDEBF6', ink: '#11304F', en: '#3F6E9A', em: '#1E5FD0', bdbg: '#1E5FD0', bdink: '#fff', light: 1 },
@@ -19,11 +19,12 @@
     navy: { n: '밤', bg: '#17233F', ink: '#fff', en: '#C7D2EE', em: '#FFC24D', bdbg: 'linear-gradient(90deg,#FF4F4F,#FF1468)', bdink: '#fff' },
     wine: { n: '와인', bg: '#470F1F', ink: '#FFF6EE', en: '#EBC7AE', em: '#FFC3A0', bdbg: '#FBE6D6', bdink: '#470F1F' },
     citrus: { n: '귤', bg: '#FFC95E', ink: '#38200A', en: '#874009', em: '#B92C06', bdbg: '#1F5137', bdink: '#fff', light: 1 },
+    sea: { n: '겨울 바다', bg: '#093D48', ink: '#F3FBFA', en: '#A8DAD5', em: '#FFB48C', bdbg: '#FFB48C', bdink: '#093D48' },
   };
   const ST = Object.keys(STYLES), PK_ = Object.keys(PALS);
   const style = () => $('bnStyle').value, pal = () => PALS[$('bnPal').value] || PALS.cream;
   const usesPal = () => PANEL.includes(style());
-  function nextCombo() { // 지난번 다음 조합 (7×7 을 고르게 돈다)
+  function nextCombo() { // 지난번 다음 조합 (8×8 을 고르게 돈다)
     let n = 0; try { n = +localStorage.getItem('nbdb-banner-rot') || 0; localStorage.setItem('nbdb-banner-rot', n + 1); } catch (e) {}
     return { bnStyle: ST[n % ST.length], bnPal: PK_[(n * 2 + Math.floor(n / ST.length)) % PK_.length] };
   }
@@ -196,7 +197,7 @@
     const [W, H] = SIZE[kind], pc = kind === 'pc', ph = isPhoto(), iw = img.naturalWidth, ih = img.naturalHeight;
     const veil = ph && style() === 'veil';
     const box = !ph ? (pc ? [1040, 0, 880, 400] : [0, 0, 750, 236]) : veil ? (pc && $('bnLay').value === 'fade' ? [760, 0, 1160, 400] : [0, 0, W, H])
-      : ({ split: pc ? [820, 0, 1100, 400] : [0, 0, 750, 280], frame: pc ? [960, 40, 620, 320] : [40, 32, 670, 250], arch: pc ? [942, 32, 658, 368] : [40, 26, 670, 264], post: pc ? [356, 58, 556, 284] : [54, 46, 500, 214] }[style()] || [0, 0, W, H]);
+      : ({ split: pc ? [820, 0, 1100, 400] : [0, 0, 750, 280], frame: pc ? [960, 40, 620, 320] : [40, 32, 670, 250], arch: pc ? [942, 32, 658, 368] : [40, 26, 670, 264], post: pc ? [356, 58, 556, 284] : [54, 46, 500, 214], ticket: pc ? [936, 34, 520, 332] : [28, 24, 694, 232] }[style()] || [0, 0, W, H]);
     const base = Math.max(box[2] / iw, box[3] / ih); // 100% = 칸을 꽉 채우는 크기
     const least = !veil ? base : pc ? H / ih : W / iw;
     const min = Math.ceil((least / base) * 100 - 1e-6);
@@ -261,7 +262,7 @@
     } else { L.up = 0; if (usesPal() && isPhoto()) { g.fillStyle = pal().bg; g.fillRect(0, 0, W, H); } }
     g.drawImage(L.c, 0, 0, W, H);
   }
-  // 사진 위 글자 외의 레이아웃: 색 판·사진 카드·가운데 테두리·아치 창·엽서·떠 있는 카드
+  // 사진 위 글자 외의 레이아웃: 색 판·사진 카드·가운데 테두리·아치 창·엽서·승차권·떠 있는 카드
   function paintStyle(g, kind, p) {
     const [W, H] = SIZE[kind], pc = kind === 'pc', P = pal(), dim = +$('bnDim').value / 100, st = style();
     const photo = (clip) => { g.save(); g.beginPath(); clip(); g.clip(); g.drawImage(img, p.x, p.y, p.dw, p.dh); g.restore(); };
@@ -309,6 +310,31 @@
       [r, r - 9].forEach((q) => { g.beginPath(); g.arc(cx, cy, q, 0, Math.PI * 2); g.stroke(); });
       for (let k = -2; k <= 2; k++) { g.beginPath(); for (let q = cx + Math.sqrt(r * r - k * k * 196) + 5, a = q; q <= (pc ? 1720 : W); q += 4) { const yy = cy + k * 14 + Math.sin((q - cx) / 11) * 4; q === a ? g.moveTo(q, yy) : g.lineTo(q, yy); } g.stroke(); }
       g.restore();
+    } else if (st === 'ticket') { // 이어진 승차권: 강조색 바탕 + 절취선·바코드 (앞뒤 장이 가장자리에 살짝 보인다)
+      g.fillStyle = P.em; g.fillRect(0, 0, W, H);
+      const [x, y, w, h] = pc ? [320, 34, 1280, 332] : [28, 24, 694, 552], c = pc ? 1480 : 276, r = 18, q = pc ? 17 : 15; // c = 절취선 자리, q = 홈 반지름
+      const shape = () => { // 모서리는 둥글고 절취선 양 끝이 반원으로 파인 표 한 장
+        g.beginPath(); g.moveTo(x + r, y);
+        if (pc) { g.lineTo(c - q, y); g.arc(c, y, q, Math.PI, 0, true); }
+        g.arcTo(x + w, y, x + w, y + h, r);
+        if (!pc) { g.lineTo(x + w, c - q); g.arc(x + w, c, q, -Math.PI / 2, Math.PI / 2, true); }
+        g.arcTo(x + w, y + h, x, y + h, r);
+        if (pc) { g.lineTo(c + q, y + h); g.arc(c, y + h, q, 0, Math.PI, true); }
+        g.arcTo(x, y + h, x, y, r);
+        if (!pc) { g.lineTo(x, c + q); g.arc(x, c, q, Math.PI / 2, -Math.PI / 2, true); }
+        g.arcTo(x, y, x + w, y, r); g.closePath(); g.fill();
+      };
+      g.fillStyle = '#fff';
+      [-1, 1].forEach((d) => { g.save(); g.globalAlpha = 0.34; g.translate(pc ? d * (w + 16) : 0, pc ? 0 : d * (h + 12)); shape(); g.restore(); });
+      g.fillStyle = P.bg; shadow(shape);
+      photo(() => (pc ? g.rect(...p.box) : g.roundRect(...p.box, [r, r, 0, 0])));
+      g.save(); g.strokeStyle = P.en; g.globalAlpha = 0.8; g.lineWidth = 3; g.setLineDash([9, 9]); g.beginPath();
+      if (pc) { g.moveTo(c, y + q + 10); g.lineTo(c, y + h - q - 8); } else { g.moveTo(x + q + 10, c); g.lineTo(x + w - q - 8, c); }
+      g.stroke(); g.restore();
+      // 바코드 무늬 (장식용, 읽히는 값 없음)
+      const [bx, by, bw, bh] = pc ? [1512, 72, 56, 256] : [640, 312, 48, 228], bars = [3, 2, 1, 2, 4, 2, 1, 1, 2, 3, 1, 2, 3, 1, 1, 2, 4, 1, 2, 2, 1, 3, 2, 1, 3, 2, 1, 1, 4, 2, 2, 1, 1, 2, 3], u = bh / bars.reduce((a, b) => a + b);
+      g.fillStyle = P.ink;
+      bars.reduce((t, n, i) => { if (i % 2 === 0) g.fillRect(bx, by + t * u, bw, n * u); return t + n; }, 0);
     } else { // card
       g.drawImage(img, p.x, p.y, p.dw, p.dh);
       if (dim) { g.fillStyle = `rgba(0,0,0,${(0.25 * dim).toFixed(3)})`; g.fillRect(0, 0, W, H); }
