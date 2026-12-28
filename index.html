@@ -1607,6 +1607,7 @@ html{scroll-padding-top:calc(var(--headH, 68px) + 8px);}
             </div>
             <h4>③ 문구</h4>
             <label class="bn-f" data-d="photo">영문 한 줄<input type="text" id="bnEn"></label>
+            <button class="btn" id="bnEnNext" type="button" data-d="photo" style="margin:0 0 8px">영문만 바꾸기</button>
             <label class="bn-f">숙소명<input type="text" id="bnName"></label>
             <label class="bn-f" data-d="photo">큰 제목 (첫 단어가 노란색)<input type="text" id="bnHead" placeholder="공동구매 특가"></label>
             <label class="bn-f" data-d="photo">알약 문구<input type="text" id="bnBadge" placeholder="한정 수량 · 놀이의발견 단독"></label>
@@ -6881,7 +6882,7 @@ loadData();
 })();
 </script>
 
-<script src="banner/banner.js?v=20261229a"></script>
+<script src="banner/banner.js?v=20261229b"></script>
 <script>
 // 상단 고정: 필터 줄이 화면 위에 붙었는지 보고 얇은 모양(.stuck)으로 바꾼다.
 (() => {

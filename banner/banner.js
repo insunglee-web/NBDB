@@ -48,6 +48,9 @@
   let cur = null, photos = [], pick = 0, color = 'green', seq = 0;
   let img = null, layer = { pc: null, mo: null }; // 지금 사진, 글자층(투명 배경)
   let sides = [], sideAt = 0; // 필름: 옆 사진 두 장, 몇 번째 사진부터 쓸지
+  let enAt = 0; // 영문 한 줄: 몇 번째 문구인지
+  function nextEn() { let n = 0; try { n = +localStorage.getItem('nbdb-banner-en') || 0; localStorage.setItem('nbdb-banner-en', n + 1); } catch (e) {} return n; }
+  function setEn(n) { const l = cur.auto.ens; enAt = n % l.length; cur.auto.bnEn = l[enAt]; $('bnEn').placeholder = cur.auto.bnEn; }
   let view = { pc: null, mo: null }; // 사진 위치 { z: 확대 %, fx·fy: 기준점에 놓인 사진 속 위치(0~1) }, null = 처음 위치
 
   const viaProxy = (u) => (/^(data|blob):/.test(u) || /^https:\/\/cdn\.nolbal\.com\//.test(u) || u.startsWith(API + '/sogu?') ? u : `${API}/img?url=${encodeURIComponent(u)}`);
@@ -62,7 +65,7 @@
     return l.find((x) => String(x.pk || '').split(/\D+/).includes(pk))
       || (mode === 'nol' && same(name) && l.find((x) => !/\d/.test(x.pk || '') && same(x.facility) === same(name))) || null;
   }
-  // 영문 한 줄: 지역 + 계절 (숙소 영문명은 데이터에 없어서 지어내지 않는다)
+  // 영문 한 줄: 지역 + 계절 문구 여러 개를 돌려 쓴다 (숙소 영문명은 데이터에 없어서 지어내지 않는다)
   const EN = { 서울: 'Seoul', 부산: 'Busan', 대구: 'Daegu', 인천: 'Incheon', 광주광역: 'Gwangju', 대전: 'Daejeon', 울산: 'Ulsan', 세종: 'Sejong', 제주: 'Jeju', 서귀포: 'Seogwipo',
     춘천: 'Chuncheon', 원주: 'Wonju', 강릉: 'Gangneung', 동해: 'Donghae', 태백: 'Taebaek', 속초: 'Sokcho', 삼척: 'Samcheok', 홍천: 'Hongcheon', 횡성: 'Hoengseong', 영월: 'Yeongwol', 평창: 'Pyeongchang', 정선: 'Jeongseon', 고성: 'Goseong', 양양: 'Yangyang', 인제: 'Inje', 철원: 'Cheorwon',
     제천: 'Jecheon', 단양: 'Danyang', 충주: 'Chungju', 청주: 'Cheongju', 보은: 'Boeun', 천안: 'Cheonan', 아산: 'Asan', 공주: 'Gongju', 보령: 'Boryeong', 태안: 'Taean', 부여: 'Buyeo', 예산: 'Yesan', 서산: 'Seosan', 당진: 'Dangjin',
@@ -70,13 +73,17 @@
     경주: 'Gyeongju', 포항: 'Pohang', 문경: 'Mungyeong', 안동: 'Andong', 울진: 'Uljin', 영덕: 'Yeongdeok', 청송: 'Cheongsong', 김천: 'Gimcheon', 거제: 'Geoje', 통영: 'Tongyeong', 남해: 'Namhae', 창원: 'Changwon', 김해: 'Gimhae', 진주: 'Jinju', 하동: 'Hadong', 사천: 'Sacheon', 거창: 'Geochang', 산청: 'Sancheong', 합천: 'Hapcheon', 창녕: 'Changnyeong',
     가평: 'Gapyeong', 양평: 'Yangpyeong', 포천: 'Pocheon', 파주: 'Paju', 고양: 'Goyang', 용인: 'Yongin', 이천: 'Icheon', 여주: 'Yeoju', 화성: 'Hwaseong', 수원: 'Suwon', 안산: 'Ansan', 시흥: 'Siheung', 평택: 'Pyeongtaek', 강화: 'Ganghwa' };
   const PROV = { 강원: 'Gangwon', 경기: 'Gyeonggi', 충북: 'Chungbuk', 충남: 'Chungnam', 전북: 'Jeonbuk', 전남: 'Jeonnam', 경북: 'Gyeongbuk', 경남: 'Gyeongnam', 광주: 'Gwangju' };
-  function enOf(region, start) {
+  function ensOf(region, start) {
     const w = String(region || '').split(/\s+/).filter(Boolean);
     // 부산·서울 같은 광역시는 시 이름, 도는 시군 이름
     const place = EN[w[0]] || EN[(w[1] || '').replace(/(시|군)$/, '')] || EN[w[1]] || PROV[w[0]];
     const m = +(start || new Date(Date.now() + 9 * 3600e3).toISOString()).slice(5, 7);
     const s = m >= 3 && m <= 5 ? 'Spring' : m >= 6 && m <= 8 ? 'Summer' : m >= 9 && m <= 11 ? 'Autumn' : 'Winter';
-    return place ? `${s} Stay in ${place}` : `${s} Stay`;
+    const mood = { Spring: 'Soft Spring Days', Summer: 'Long Summer Days', Autumn: 'Golden Autumn Days', Winter: 'Cozy Winter Days' }[s];
+    // 시설·혜택을 말하지 않는 분위기 문구만 (숙소마다 사실인지 알 수 없어서)
+    return place
+      ? [`${mood} in ${place}`, `Meet Me in ${place}`, `A Little Getaway to ${place}`, `Hello, ${place}`, `${s} Escape to ${place}`, `Stay a While in ${place}`, `Postcards from ${place}`, `Slow Days in ${place}`, `Your ${s} in ${place}`, `Off to ${place}`, `One Fine Day in ${place}`, `${s} Stay in ${place}`]
+      : [mood, 'A Little Getaway', `${s} Escape`, 'Stay a While', 'Slow Days, Good Nights', 'One Fine Day', `Hello, ${s}`, `${s} Stay`];
   }
   function autoOf(d, promo) {
     const kids = ((d.facilitySections || []).find((s) => /아이/.test(s.title || '')) || { items: [] }).items;
@@ -86,7 +93,7 @@
       bnSub: [d.region, ...fac.slice(0, 2)].filter(Boolean).join(' · '),
       bnDate: promo ? `${Sogu.md(promo.start)} ~ ${Sogu.md(promo.end)}` : '',
       bnGo: '쿠폰 다운로드',
-      bnEn: enOf(d.region, promo && promo.start), bnHead: M().head, bnBadge: M().badge,
+      ens: ensOf(d.region, promo && promo.start), bnHead: M().head, bnBadge: M().badge,
     };
   }
   // 빈칸 = 자동, '없음' = 빼기
@@ -535,7 +542,7 @@
   const KEY = (pk) => M().key + pk;
   function remember() {
     if (!cur) return;
-    const v = { color, photo: photos[pick] && !/^blob:/.test(photos[pick].url) ? photos[pick].url : '', dateOn: $('bnDateOn').checked, view, sideAt };
+    const v = { color, photo: photos[pick] && !/^blob:/.test(photos[pick].url) ? photos[pick].url : '', dateOn: $('bnDateOn').checked, view, sideAt, enAt };
     Object.keys(OPTS).forEach((f) => { v[f] = $(f).value; });
     FIELDS.forEach((f) => { v[f] = $(f).value; });
     try { localStorage.setItem(KEY(cur.pk), JSON.stringify(v)); } catch (e) {}
@@ -547,6 +554,7 @@
     $('bnDateOn').checked = v ? !!v.dateOn : mode === 'nol'; // 슈퍼놀딜은 기간을 넣은 채로 시작
     which();
     color = (v && v.color) || 'green'; sideAt = (v && v.sideAt) || 0;
+    setEn(v && v.enAt >= 0 ? v.enAt : nextEn()); // 새 숙소는 지난번과 다른 문구로
     pick = photos.findIndex((p) => v && p.url === v.photo);
     if (pick < 0) pick = Math.max(0, photos.findIndex((p) => p.url === cur.bestUrl));
     // 올린 사진에 맞춰 둔 위치는 다른 사진에 쓰지 않는다
@@ -578,7 +586,6 @@
     cur.auto = autoOf(detail, g);
     $('bnName').placeholder = cur.auto.bnName; $('bnSub').placeholder = cur.auto.bnSub || '예: 강원 양양 · 실내수영장';
     $('bnDate').placeholder = cur.auto.bnDate || '예: 12.14(월) ~ 12.18(금)';
-    $('bnEn').placeholder = cur.auto.bnEn;
     let v = null; try { v = JSON.parse(localStorage.getItem(KEY(pk))); } catch (e) {}
     apply(v);
     const old = v && ['bnDate', 'bnOff1', 'bnCond1', 'bnOff2', 'bnCond2'].some((f) => v[f]);
@@ -681,9 +688,10 @@
   $('bnShuffle').addEventListener('click', () => {
     if (!cur) return;
     let s, c; do { s = ST[Math.floor(Math.random() * ST.length)]; c = PK_[Math.floor(Math.random() * PK_.length)]; } while (s === style() && (c === $('bnPal').value || !PANEL.includes(s)));
-    $('bnStyle').value = s; $('bnPal').value = c; home(); which(); changed();
+    $('bnStyle').value = s; $('bnPal').value = c; setEn(enAt + 1); home(); which(); changed();
     msg('bnMsg2', `${STYLES[s]}${PANEL.includes(s) ? ' · ' + PALS[c].n : ''} 스타일로 바꿨어요.`);
   });
+  $('bnEnNext').addEventListener('click', () => { if (!cur) return; $('bnEn').value = ''; setEn(enAt + 1); changed(); });
   $('bnSide').addEventListener('click', () => { if (!cur) return; sideAt++; changed(); });
   $('bnLay').addEventListener('input', () => { view.pc = null; });
   [...FIELDS, ...Object.keys(OPTS), 'bnDateOn'].forEach((f) => $(f).addEventListener('input', changed));
