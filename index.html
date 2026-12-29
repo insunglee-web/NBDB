@@ -1133,11 +1133,12 @@ html{scroll-padding-top:calc(var(--headH, 68px) + 8px);}
       <div class="section-title"><span class="num">08</span>쿠폰 사용 분석</div>
       <div class="card" id="couponBudget" style="margin-bottom:14px;">
         <h3>2027년 쿠폰 예산</h3>
-        <div class="cap">단위: 원 · 조회 기간·필터와 무관한 고정 값입니다.</div>
+        <div class="cap">단위: 원 · 쿠폰 사용은 체크아웃 달 기준, 취소를 뺀 예약(사용 완료 + 예약 확정)의 쿠폰금액입니다. 앞으로의 달은 지금까지 들어온 예약만이라 계속 늘어요. 조회 기간·필터와 무관하게 전체를 봅니다.</div>
         <div class="table-scroll">
           <table>
             <thead><tr><th style="white-space:nowrap; padding-left:6px; padding-right:6px;">항목</th><th style="white-space:nowrap; padding-left:6px; padding-right:6px;">구분</th><th style="text-align:right; white-space:nowrap; padding-left:6px; padding-right:6px;">1월</th><th style="text-align:right; white-space:nowrap; padding-left:6px; padding-right:6px;">2월</th><th style="text-align:right; white-space:nowrap; padding-left:6px; padding-right:6px;">3월</th><th style="text-align:right; white-space:nowrap; padding-left:6px; padding-right:6px;">4월</th><th style="text-align:right; white-space:nowrap; padding-left:6px; padding-right:6px;">5월</th><th style="text-align:right; white-space:nowrap; padding-left:6px; padding-right:6px;">6월</th><th style="text-align:right; white-space:nowrap; padding-left:6px; padding-right:6px;">7월</th><th style="text-align:right; white-space:nowrap; padding-left:6px; padding-right:6px;">8월</th><th style="text-align:right; white-space:nowrap; padding-left:6px; padding-right:6px;">9월</th><th style="text-align:right; white-space:nowrap; padding-left:6px; padding-right:6px;">10월</th><th style="text-align:right; white-space:nowrap; padding-left:6px; padding-right:6px;">11월</th><th style="text-align:right; white-space:nowrap; padding-left:6px; padding-right:6px;">12월</th><th style="text-align:right; white-space:nowrap; padding-left:6px; padding-right:6px;">TTL</th></tr></thead>
             <tbody><tr><td style="white-space:nowrap; padding-left:6px; padding-right:6px;">판매촉진비 (기타)</td><td style="white-space:nowrap; padding-left:6px; padding-right:6px;">숙박</td><td style="text-align:right; white-space:nowrap; padding-left:6px; padding-right:6px;">14,850,216</td><td style="text-align:right; white-space:nowrap; padding-left:6px; padding-right:6px;">10,458,637</td><td style="text-align:right; white-space:nowrap; padding-left:6px; padding-right:6px;">8,187,686</td><td style="text-align:right; white-space:nowrap; padding-left:6px; padding-right:6px;">9,099,085</td><td style="text-align:right; white-space:nowrap; padding-left:6px; padding-right:6px;">31,945,018</td><td style="text-align:right; white-space:nowrap; padding-left:6px; padding-right:6px;">15,928,835</td><td style="text-align:right; white-space:nowrap; padding-left:6px; padding-right:6px;">31,945,502</td><td style="text-align:right; white-space:nowrap; padding-left:6px; padding-right:6px;">31,816,096</td><td style="text-align:right; white-space:nowrap; padding-left:6px; padding-right:6px;">32,035,268</td><td style="text-align:right; white-space:nowrap; padding-left:6px; padding-right:6px;">9,782,824</td><td style="text-align:right; white-space:nowrap; padding-left:6px; padding-right:6px;">13,819,439</td><td style="text-align:right; white-space:nowrap; padding-left:6px; padding-right:6px;">19,631,393</td><td style="text-align:right; white-space:nowrap; padding-left:6px; padding-right:6px;"><b>229,500,000</b></td></tr></tbody>
+            <tbody id="couponBudgetUse"></tbody>
           </table>
         </div>
       </div>
@@ -3844,7 +3845,21 @@ function renderCouponYearlyChart(){
   }
 }
 
+// 2027년 예산 표 아래 줄: 달별 쿠폰 사용액·남은 예산·사용률 (필터와 무관하게 전체 예약)
+const COUPON_BUDGET = { year: 2027, m: [14850216, 10458637, 8187686, 9099085, 31945018, 15928835, 31945502, 31816096, 32035268, 9782824, 13819439, 19631393], total: 229500000 };
+function renderCouponBudget(){
+  const el = document.getElementById('couponBudgetUse'); if(!el) return;
+  const use = Array(12).fill(0);
+  DERIVED.forEach(d => { if(!d.cancelled && d.coupon > 0 && d.checkout && d.checkout.getFullYear() === COUPON_BUDGET.year) use[d.checkout.getMonth()] += d.coupon; });
+  const bud = [...COUPON_BUDGET.m, COUPON_BUDGET.total], u = [...use, use.reduce((a,b)=>a+b,0)];
+  const pad = 'white-space:nowrap; padding-left:6px; padding-right:6px;';
+  const row = (name, f) => `<tr><td colspan="2" style="${pad}">${name}</td>${bud.map((b, i) => { const [v, bad] = f(b, u[i]); return `<td style="text-align:right; ${pad}${bad ? ' color:#C0392B; font-weight:700;' : i === 12 ? ' font-weight:700;' : ''}">${v}</td>`; }).join('')}</tr>`;
+  const won = (n) => Math.round(n).toLocaleString('ko-KR');
+  el.innerHTML = row('쿠폰 사용 (취소 제외)', (b, x) => [won(x)]) + row('남은 예산', (b, x) => [won(b - x), x > b]) + row('사용률', (b, x) => [(x / b * 100).toFixed(1) + '%', x > b]);
+}
+
 function computeAndRenderCoupon(){
+  safeRun('renderCouponBudget', renderCouponBudget);
   try{ renderCouponYearlyChart(); }catch(err){ console.error('[대시보드] 연도별 쿠폰차트 오류:', err); showCardError('chartCouponYearly', err.message); }
 
   const [from, to] = couponRange();
