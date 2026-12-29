@@ -22,6 +22,7 @@
 <script src="detail/edit.js?v=20261203e"></script>
 <link rel="stylesheet" href="report/report.css?v=20261031b">
 <link rel="stylesheet" href="direct/direct.css?v=20261225">
+<link rel="stylesheet" href="mkt/daily.css?v=20261229a">
 <script src="report/report.js?v=20261031b"></script>
 <style>
 :root{
@@ -776,6 +777,7 @@ html{scroll-padding-top:calc(var(--headH, 68px) + 8px);}
     <div class="tab" data-tab="detail">상세페이지</div>
     <div class="tab" data-tab="banner">배너제작</div>
     <div class="tab" data-tab="stale">지난 안내 점검</div>
+    <div class="tab" data-tab="mktday">일자별 분석</div>
     <div class="tab" data-tab="report">마케팅 보고서</div>
     <div class="tab" data-tab="gonggu">공구 이력</div>
     <div class="tab" data-tab="cal">휴무·영업 일정</div>
@@ -1854,6 +1856,12 @@ html{scroll-padding-top:calc(var(--headH, 68px) + 8px);}
         <b>스킵</b>: 지난 날짜가 있어도 그대로 둬도 되는 문구는 스킵하면 같은 숙소의 같은 문구는 다시 안 나와요(팀 전체 공유). 「스킵됨」 탭에서 되돌릴 수 있어요.<br>
         <b>직계약</b> = 놀발 어드민 계약 유형이 직계약(DIRECT_DEAL)인 숙소 · <b>공급사</b> = 온다·웹투어·호텔스토리·대행사 등 그 밖의 숙소. <b>판매 중 숙소만 보기</b> = 앞으로 60일 안에 예약 가능한 객실이 하루라도 있는 숙소만(어드민 판매 달력 기준).<br><b>지금 확인하기</b> = 지금 보고 있는 탭의 숙소 안내를 바로 다시 읽어서, 고친 문구는 곧바로 「고쳐진 문구」로 옮겨요(팀 공유). 새로 생긴 지난 문구는 매일 아침 7시 전체 점검에서 잡혀요.
       </p>
+    </div>
+
+    <!-- 일자별 분석 (엔진: mkt/daily.js, 데이터: 마케팅 Dashboard 시트 raw·airbridge_raw → /api/mktday) -->
+    <div class="section" id="sec-mktday">
+      <div class="section-title"><span class="num">25</span>일자별 분석 (DAU · 가입 · 레저 · 숙박 · 총판 · 채널)</div>
+      <div id="mkDay"></div>
     </div>
 
     <!-- 마케팅 결과 보고서 (엔진: report/report.js, 템플릿: report/report.css, 데이터: 어드민 예약 내역 + 프로모션 관리 + MD 입력) -->
@@ -6950,6 +6958,7 @@ loadData();
 <script src="smart/settle.js?v=20261210c"></script>
 <script src="direct/direct.js?v=20261225"></script>
 <script src="worklog/worklog.js?v=20261224c"></script>
+<script src="mkt/daily.js?v=20261229a"></script>
 <script>
 // 메뉴 묶음: 큰 메뉴(실적·판매 분석·가격·마케팅·제작·점검)를 누르면 그 안의 세부 탭만 보인다. 처음 열면 항상 Executive Summary 맨 위.
 (() => {
@@ -6957,7 +6966,7 @@ loadData();
     perf: ['exec', 'kpi', 'sales'],
     anal: ['partner', 'product', 'region', 'customer', 'coupon', 'smart'],
     price: ['competitor', 'nss', 'lowest', 'yearprice'],
-    mkt: ['promo', 'gonggu', 'creator', 'report'],
+    mkt: ['promo', 'mktday', 'gonggu', 'creator', 'report'],
     make: ['sogu', 'detail', 'banner', 'stale'],
     biz: ['cal', 'worklog', 'direct'],
   };

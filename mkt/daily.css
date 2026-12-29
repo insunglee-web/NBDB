@@ -1,0 +1,59 @@
+/* 마케팅 › 일자별 분석 (엔진: mkt/daily.js) */
+#mkDay{--c1:#257DE0; --c2:#F47230; --c3:#00B894;}
+#mkDay .mk-bar{display:flex; flex-wrap:wrap; align-items:center; gap:8px 12px; margin-bottom:12px;}
+#mkDay .mk-bar input[type=date],#mkDay select{background:var(--panel); border:1px solid var(--line); color:var(--text); padding:7px 10px; border-radius:7px; font:inherit; font-size:13px;}
+#mkDay .seg{flex-wrap:nowrap;}
+#mkDay .seg-btn{font-size:13px; padding:8px 13px; white-space:nowrap;}
+#mkDay .seg-btn+.seg-btn{border-left:1px solid var(--line);}
+#mkDay button:focus-visible,#mkDay select:focus-visible,#mkDay input:focus-visible{outline:2px solid var(--teal); outline-offset:1px;}
+#mkDay .mk-view .seg-btn{font-size:14px; padding:10px 18px;}
+#mkDay .mk-note{font-size:12.5px; color:var(--sub); line-height:1.65; margin:0 0 14px;}
+#mkDay .mk-sp{margin-left:auto;}
+#mkDay .mk-kpis{display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); gap:10px; margin-bottom:14px;}
+#mkDay .kpi .label i,#mkDay .mk-dot{display:inline-block; width:9px; height:9px; border-radius:3px; margin-right:6px; vertical-align:0;}
+#mkDay .kpi .value{font-size:21px; white-space:nowrap;}
+#mkDay .kpi .sub{font-size:12.5px; color:var(--sub); line-height:1.6; margin-top:4px;}
+#mkDay .kpi .sub b{color:var(--text);}
+#mkDay .mk-g2{display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; margin-bottom:14px;}
+#mkDay .card{margin-bottom:14px; min-width:0;}
+#mkDay .mk-g2>.card{margin-bottom:0;}
+#mkDay .mk-h{display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:10px;}
+#mkDay .mk-h h3{margin:0;}
+#mkDay .mk-h small{color:var(--sub); font-weight:400; font-size:12.5px;}
+#mkDay .chart-box{height:270px;}
+#mkDay .table-scroll{max-height:520px;}
+#mkDay td,#mkDay th{text-align:right; white-space:nowrap; cursor:default; font-variant-numeric:tabular-nums;}
+#mkDay th[data-s]{cursor:pointer;}
+#mkDay th:first-child,#mkDay td:first-child{text-align:left; position:sticky; left:0; background:var(--panel); z-index:1;}
+#mkDay thead th:first-child{z-index:3; background:var(--panel-2);}
+#mkDay thead th{z-index:2;}
+#mkDay thead tr.g2 th{top:39px;}
+#mkDay th.g{text-align:center; border-left:1px solid var(--line);}
+#mkDay td.g,#mkDay thead tr.g2 th.g{border-left:1px solid var(--line);}
+#mkDay thead tr.g2 th.g{text-align:right;}
+#mkDay tr.sum td{font-weight:700; background:var(--panel-2);}
+#mkDay td.top{font-weight:700;}
+#mkDay td .we{color:var(--coral);}
+#mkDay .up{color:#1F8A4C;} #mkDay .dn{color:var(--coral);}
+#mkDay .mk-raw{display:block; font-size:11.5px; color:var(--sub);}
+#mkDay .mk-tag{display:inline-block; font-size:11px; color:var(--sub); border:1px solid var(--line); border-radius:4px; padding:0 5px; margin-left:6px;}
+#mkDay .mk-hb{display:grid; grid-template-columns:minmax(96px,150px) minmax(0,1fr); gap:4px 12px; align-items:center;}
+#mkDay .mk-hb button{display:contents; cursor:pointer; font:inherit; color:inherit;}
+#mkDay .mk-hb .n{text-align:left; font-size:13px; padding:5px 0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; cursor:pointer;}
+#mkDay .mk-hb .b{display:flex; align-items:center; gap:8px; font-size:13px; cursor:pointer; white-space:nowrap; text-align:left;}
+#mkDay .mk-hb .b i{height:16px; min-width:2px; border-radius:0 4px 4px 0; background:#C3CBD6;}
+#mkDay .mk-hb button:hover .n{text-decoration:underline;}
+#mkDay .mk-hb button:focus-visible .n{outline:2px solid var(--teal);}
+#mkDay .mk-pick{cursor:pointer; background:none; border:0; font:inherit; color:inherit; text-align:left; padding:0;}
+#mkDay .mk-msg{padding:40px 20px; text-align:center; color:var(--sub);}
+#mkDay .mk-msg.err{color:var(--coral);}
+@media (max-width:1300px){#mkDay .mk-kpis{grid-template-columns:repeat(3,minmax(0,1fr));}}
+@media (max-width:900px){#mkDay .mk-g2{grid-template-columns:minmax(0,1fr);}}
+@media (max-width:760px){
+  #mkDay .mk-kpis{grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px;}
+  #mkDay .kpi{padding:13px 12px;} #mkDay .kpi .value{font-size:18px;}
+  #mkDay .seg{max-width:100%; overflow-x:auto;}
+  #mkDay .mk-view,#mkDay .mk-view .seg-btn{width:100%;}
+  #mkDay .mk-view .seg-btn{padding:10px 6px;}
+  #mkDay .mk-sp{margin-left:0;}
+}
