@@ -18,7 +18,7 @@
 <link rel="stylesheet" href="worklog/worklog.css?v=20261224c">
 <link rel="stylesheet" href="banner/banner.css?v=20261228b">
 <script src="kpi/forecast.js?v=20261214a"></script>
-<script src="detail/short.js?v=20261203a"></script>
+<script src="detail/short.js?v=20261229a"></script>
 <script src="detail/edit.js?v=20261203e"></script>
 <link rel="stylesheet" href="report/report.css?v=20261031b">
 <link rel="stylesheet" href="direct/direct.css?v=20261225">
@@ -5823,18 +5823,20 @@ loadData();
   async function prepare(pk){
     const [raw, picks] = await Promise.all([SSD.load(pk), SSD.picks()]);
     if (!Object.keys(raw.rooms || {}).length) return { skip: raw.status || '판매 중인 객실·상품 없음', raw };
-    const m = SSD.build(raw, picks[pk] || {});
-    if (isEdit()) { SSDE.html(m); const c = SSDE.checks(m, raw); return { m, raw, warn: c.warn, need: c.need, picked: !!picks[pk] }; }
-    return { m, raw, warn: SSD.checks(m, raw), need: [], picked: !!picks[pk] };
+    const sup = raw.supplier, m = SSD.build(raw, (sup && sup.picks) || picks[pk] || {}); m.copy = sup && sup.copy;
+    const supNote = sup ? [`객실은 ${sup.at}에 모아 둔 자료예요 (공급사 상품)`] : [];
+    if (isEdit()) { SSDE.html(m); const c = SSDE.checks(m, raw); return { m, raw, warn: [...supNote, ...c.warn], need: c.need, picked: !!(sup || picks[pk]) }; }
+    return { m, raw, warn: [...supNote, ...SSD.checks(m, raw)], need: [], picked: !!(sup || picks[pk]) };
   }
   // 디자인: 에디토리얼형(edit) / 간결형(short) — 이 브라우저에 기억
   const isEdit = () => $('dtDesign').value === 'edit';
   const pageHtml = (m, forJpg, copy) => (isEdit() ? SSDE.html(m, { clean: forJpg && $('dtClean').checked, copy }) : SSD.html(m));
+  const autoCopy = (m) => m.copy || SSDE.copy(m); // 공급사 자료에 소개 글이 있으면 그것부터
   const myCopy = () => ({ head: $('dtHead').value.trim(), lead: $('dtLead').value.trim() });
   function redraw(){ if (!cur) return; const sc = document.querySelector('#dtStage .dt-scale'); if (sc) sc.innerHTML = pageHtml(cur.m, false, myCopy()); }
   let rt = null;
   ['dtHead', 'dtLead'].forEach((id) => $(id).addEventListener('input', () => { clearTimeout(rt); rt = setTimeout(redraw, 400); }));
-  $('dtCopyReset').addEventListener('click', () => { if (!cur) return; const a = SSDE.copy(cur.m); $('dtHead').value = a.head; $('dtLead').value = a.lead; redraw(); });
+  $('dtCopyReset').addEventListener('click', () => { if (!cur) return; const a = autoCopy(cur.m); $('dtHead').value = a.head; $('dtLead').value = a.lead; redraw(); });
   try { const v = localStorage.getItem('nbdb-dt-design'); if (v) $('dtDesign').value = v; } catch (e) {}
 
   // 나눠 저장(1MB·4,000px 이하씩)은 특가 소구 이미지와 같은 규칙 → sogu/sogu.js 의 Sogu.split
@@ -5874,9 +5876,9 @@ loadData();
     $('dtLoad').disabled = true; $('dtActs').hidden = true; $('dtCopy').hidden = true; cur = null;
     try {
       const r = await prepare(pk);
-      if (r.skip) { msg(m1, `PK ${escH(pk)} ${escH(r.raw.detail.name)} — ${escH(r.skip)}이라 만들지 않아요.`, true); $('dtStage').innerHTML = '<div class="su-empty">판매 중인 객실이 없어요.</div>'; return; }
+      if (r.skip) { msg(m1, `PK ${escH(pk)} ${escH(r.raw.detail.name)} — ${escH(r.skip)}${r.raw.ota ? '' : '이라 만들지 않아요.'}`, true); $('dtStage').innerHTML = `<div class="su-empty">${r.raw.ota ? '공급사 상품이라 객실 자료가 아직 없어요.' : '판매 중인 객실이 없어요.'}</div>`; return; }
       cur = r;
-      if (isEdit()) { const a = SSDE.copy(r.m); $('dtHead').value = a.head; $('dtLead').value = a.lead; }
+      if (isEdit()) { const a = autoCopy(r.m); $('dtHead').value = a.head; $('dtLead').value = a.lead; }
       $('dtCopy').hidden = !isEdit();
       const stage = $('dtStage');
       stage.innerHTML = '<div class="dt-prev"><div class="dt-scale"></div></div>';
@@ -5930,7 +5932,7 @@ loadData();
         try {
           const r = await prepare(pk);
           if (r.skip) { notes.push(`${pk}\t${r.raw.detail.name}\t제외 — ${r.skip}`); line(`<span class="bad">✕ ${pk} ${escH(r.raw.detail.name)} — ${escH(r.skip)}</span>`); continue; }
-          const { parts, H, failed } = await toJpegs(r.m);
+          const { parts, H, failed } = await toJpegs(r.m, r.m.copy);
           parts.forEach(p => zip.file(p.name, p.blob));
           const w = [...r.warn, ...(r.need.length ? [`[확인 필요] ${r.need.join(', ')}`] : []), ...(failed.length ? [`사진 ${failed.length}장 못 읽음`] : [])];
           if (w.length) notes.push(`${pk}\t${r.m.name}\t확인 — ${w.join(' / ')}`);

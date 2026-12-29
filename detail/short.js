@@ -34,6 +34,10 @@
       let m;
       if ((m = l.match(/^-?\s*이용일\s*(당일\s*)?취소\s*시\s*(\d+)\s*%\s*수수료\s*부과/))) rows.push(['이용일', m[2] + '%']);
       else if ((m = l.match(/^-?\s*(\d+)\s*일\s*전\s*까지\s*취소\s*시\s*(\d+)\s*%\s*수수료\s*부과/))) rows.push([`${m[1]}일 전까지`, m[2] + '%']);
+      // 웹투어 환불 문구: 「이용일 N일전 취소 시, N% 부과」「이용일 N일 이상 남은 경우 전액 환불」
+      else if ((m = l.match(/^-?\s*이용일\s*취소\s*시,?\s*(\d+)\s*%\s*부과$/))) rows.push(['이용일', m[1] + '%']);
+      else if ((m = l.match(/^-?\s*이용일\s*(\d+)\s*일\s*전\s*취소\s*시,?\s*(\d+)\s*%\s*부과$/))) rows.push([`${m[1]}일 전`, m[2] + '%']);
+      else if ((m = l.match(/^-?\s*이용일\s*(\d+)\s*일\s*이상\s*남은\s*경우\s*전액\s*환불$/))) rows.push([`${m[1]}일 이상 남은 때`, '0%']);
       else if (/^※\s*아래 환불 정책이 적용됩니다/.test(l) || /^\[기본 환불 정책\]$/.test(l)) continue;
       else notes.push(clean(l));
     }
@@ -252,6 +256,12 @@
     const r = await fetch(`${API}/detail-raw?id=${encodeURIComponent(pk)}`);
     const j = await r.json().catch(() => ({ ok: false, error: `서버 응답 오류 (${r.status})` }));
     if (!j.ok) throw new Error(j.error || '불러오지 못했어요.');
+    // 공급사(웹투어 등) 숙소는 서버가 객실을 읽지 못한다 → 놀발 화면에서 미리 모아 손질해 둔 자료(detail/supplier/<PK>.json)가 있으면 쓴다
+    if (!Object.keys(j.rooms || {}).length && j.detail.is_ota) {
+      const s = await fetch(`detail/supplier/${encodeURIComponent(pk)}.json?t=${Date.now()}`).then((x) => (x.ok ? x.json() : null)).catch(() => null);
+      if (s) { Object.assign(j.detail, s.detail); j.rooms = s.rooms; j.supplier = { at: s.collectedAt, copy: s.copy, picks: s.picks }; delete j.status; }
+      else (j.status = `${j.detail.vendor?.name || '공급사'} 상품은 이 화면에서 객실을 읽지 못해요. Claude에게 PK를 알려 주시면 객실 자료를 넣어 드려요.`), j.ota = true;
+    }
     return j;
   }
 
