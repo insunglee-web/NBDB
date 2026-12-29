@@ -30,9 +30,11 @@
   const sum = (rows, i) => { let t = 0, n = 0; for (const r of rows) if (r[i] != null) { t += r[i]; n++; } return n ? t : null; };
   const avg = (rows, i) => { const v = rows.filter((r) => r[i] != null); return v.length ? sum(v, i) / v.length : null; };
   // MAU: 시트의 MAU는 쓰지 않고, 그 달 1일부터 그날까지 DAU를 더한다 (같은 사람이 여러 날 오면 여러 번 셈)
-  let MAU = new Map();
-  const buildMau = () => { MAU = new Map(); let m = '', t = 0; for (const r of D.days) { if (r[0].slice(0, 7) !== m) { m = r[0].slice(0, 7); t = 0; } if (r[DAU] != null) { t += r[DAU]; MAU.set(r[0], t); } } };
-  const mau = (rows) => { for (let i = rows.length - 1; i >= 0; i--) if (MAU.has(rows[i][0])) return MAU.get(rows[i][0]); return null; };
+  // YAU: 같은 방식으로 그해 1월 1일부터 더한다
+  let MAU = new Map(), YAU = new Map();
+  const buildMau = () => { MAU = new Map(); YAU = new Map(); let m = '', t = 0, y = '', yt = 0; for (const r of D.days) { if (r[0].slice(0, 7) !== m) { m = r[0].slice(0, 7); t = 0; } if (r[0].slice(0, 4) !== y) { y = r[0].slice(0, 4); yt = 0; } if (r[DAU] != null) { t += r[DAU]; yt += r[DAU]; MAU.set(r[0], t); YAU.set(r[0], yt); } } };
+  const lastOf = (map, rows) => { for (let i = rows.length - 1; i >= 0; i--) if (map.has(rows[i][0])) return map.get(rows[i][0]); return null; };
+  const mau = (rows) => lastOf(MAU, rows), yau = (rows) => lastOf(YAU, rows);
   const tot = (rows, key) => { const v = BIZ.map((b) => sum(rows, b[key])); return v.every((x) => x == null) ? null : v.reduce((a, x) => a + (x || 0), 0); };
   const cut = (rows, a, b) => rows.filter((r) => r[0] >= a && r[0] <= b);
   const lastFull = () => { for (let i = D.days.length - 1; i >= 0; i--) if (D.days[i][3] != null && D.days[i][7] != null) return D.days[i][0]; return D.days[D.days.length - 1][0]; };
@@ -155,7 +157,7 @@
     const wv = wk.map((rs) => wc.map(([i]) => avg(rs, i))), wmax = wc.map((_, j) => Math.max(...wv.map((v) => v[j] ?? -1)));
     const two = (x, y, c, t) => `<td${c ? ` class="${c}"` : ''}${t ? ` title="${t}"` : ''}>${x}<span class="mk-raw">${y || '&nbsp;'}</span></td>`, D1 = S.unit === 'd';
     const amt = (rs, ai, ci, c) => { const v = sum(rs, ai); return two(won(v), v == null ? '' : int(sum(rs, ci)) + '건', c, v == null ? '' : int(v) + '원'); };
-    const cells = (rs, all) => { const many = all || !D1, e = rs.filter((x) => MAU.has(x[0])).pop(); return `${two(int(avg(rs, DAU)), many ? '하루 평균' : '')}${two(int(mau(rs)), many && e ? `${md(e[0])}까지` : '')}${two(int(sum(rs, JOIN)), many ? `하루 ${int(avg(rs, JOIN))}` : '')}${BIZ.map((b) => amt(rs, b.a, b.c, 'g') + amt(rs, b.na, b.nc)).join('')}${two(won(tot(rs, 'a')), tot(rs, 'c') == null ? '' : int(tot(rs, 'c')) + '건', 'g', tot(rs, 'a') == null ? '' : int(tot(rs, 'a')) + '원')}`; };
+    const cells = (rs, all) => { const many = all || !D1, e = rs.filter((x) => MAU.has(x[0])).pop(); return `${two(int(avg(rs, DAU)), many ? '하루 평균' : '')}${two(int(mau(rs)), many && e ? `${md(e[0])}까지` : '')}${two(int(yau(rs)), many && e ? `${md(e[0])}까지` : '')}${two(int(sum(rs, JOIN)), many ? `하루 ${int(avg(rs, JOIN))}` : '')}${BIZ.map((b) => amt(rs, b.a, b.c, 'g') + amt(rs, b.na, b.nc)).join('')}${two(won(tot(rs, 'a')), tot(rs, 'c') == null ? '' : int(tot(rs, 'c')) + '건', 'g', tot(rs, 'a') == null ? '' : int(tot(rs, 'a')) + '원')}`; };
     const fullLen = (b) => (S.unit === 'w' ? 7 : +monthEnd(b.k + '-01').slice(8)), part = (b) => (!D1 && b.rs.length < fullLen(b) ? `${b.rs.length}일치만` : '');
     const mEnd = rows.filter((x) => MAU.has(x[0])).pop(), mb = mEnd && moveMonth(mEnd[0], S.cmp === 'year' ? -12 : -1);
     root.querySelector('#mkBody').innerHTML = `
@@ -181,19 +183,19 @@
         <div class="card"><div class="mk-h"><h3>요일별 하루 평균</h3><small>굵은 글씨가 가장 높은 요일</small></div><div class="table-scroll"><table style="min-width:420px;"><thead><tr><th>요일</th><th>DAU</th><th>가입수</th>${BIZ.map((b) => `<th>${b.n}</th>`).join('')}</tr></thead><tbody>${wv.map((v, i) => `<tr><td>${WD[i]}</td>${v.map((x, j) => `<td class="${x != null && x === wmax[j] ? 'top' : ''}">${wc[j][1](x)}</td>`).join('')}</tr>`).join('')}</tbody></table></div></div>
       </div>
       <div class="card" id="mkOdd">${oddCard(odd)}</div>
-      <div class="card"><div class="mk-h"><h3>${{ d: '일자', w: '주', m: '월' }[S.unit]}별 표</h3><small>${D1 ? '맨 위 줄은 기간 전체예요. DAU만 하루 평균이고 나머지는 합계예요.' : 'DAU는 하루 평균, MAU는 그 달 1일부터 누적, 가입수와 거래는 합계예요.'} 금액에 마우스를 올리면 원 단위까지 나와요.</small><button type="button" class="btn mk-sp" data-act="csvDay">엑셀용 CSV 내려받기</button></div>
-        <div class="table-scroll"><table class="mk-t2"><thead><tr><th rowspan="2">${{ d: '날짜', w: '주 (월~일)', m: '월' }[S.unit]}</th><th rowspan="2">DAU${D1 ? '' : '<span class="mk-raw">하루 평균</span>'}</th><th rowspan="2">MAU<span class="mk-raw">DAU 누적</span></th><th rowspan="2">가입수${D1 ? '' : '<span class="mk-raw">합계</span>'}</th>${BIZ.map((b) => `<th class="g" colspan="2"><span class="mk-dot" style="background:${b.color}"></span>${b.n}</th>`).join('')}<th class="g" rowspan="2">세 사업 합계</th></tr>
+      <div class="card"><div class="mk-h"><h3>${{ d: '일자', w: '주', m: '월' }[S.unit]}별 표</h3><small>${D1 ? '맨 위 줄은 기간 전체예요. DAU는 하루 평균, MAU·YAU는 마지막 날까지 누적, 나머지는 합계예요.' : 'DAU는 하루 평균, MAU는 그 달 1일부터, YAU는 그해 1월 1일부터 누적, 가입수와 거래는 합계예요.'} 금액에 마우스를 올리면 원 단위까지 나와요.</small><button type="button" class="btn mk-sp" data-act="csvDay">엑셀용 CSV 내려받기</button></div>
+        <div class="table-scroll"><table class="mk-t2"><thead><tr><th rowspan="2">${{ d: '날짜', w: '주 (월~일)', m: '월' }[S.unit]}</th><th rowspan="2">DAU${D1 ? '' : '<span class="mk-raw">하루 평균</span>'}</th><th rowspan="2">MAU<span class="mk-raw">DAU 월 누적</span></th><th rowspan="2">YAU<span class="mk-raw">DAU 연 누적</span></th><th rowspan="2">가입수${D1 ? '' : '<span class="mk-raw">합계</span>'}</th>${BIZ.map((b) => `<th class="g" colspan="2"><span class="mk-dot" style="background:${b.color}"></span>${b.n}</th>`).join('')}<th class="g" rowspan="2">세 사업 합계</th></tr>
           <tr class="g2">${BIZ.map(() => '<th class="g">전체</th><th>그중 신규</th>').join('')}</tr></thead>
           <tbody><tr class="sum">${two('기간 전체', `${rows.length}일`)}${cells(rows, true)}</tr>${bs.slice().reverse().map((b) => `<tr>${D1 ? two(`${long(b.k)} <span class="${wd(b.k) > 4 ? 'we' : ''}">${WD[wd(b.k)]}</span>`, '') : S.unit === 'w' ? two(`${long(b.rs[0][0])} ~ ${md(b.rs[b.rs.length - 1][0])}`, part(b)) : two(b.k.replace('-', '.'), part(b))}${cells(b.rs)}</tr>`).join('')}</tbody></table></div></div>
-      <p class="mk-note"><b>기준</b> · 레저는 총판 상품을 뺀 금액이고, 총판은 놀발 판매분과 외부채널을 더한 금액이라 세 사업이 겹치지 않아요. 이 합계에는 총판 외부채널(이 기간 ${won(sum(rows, XA))}원)이 들어 있어, 외부채널을 뺀 시트의 「총 거래금액」보다 커요.<br>총판 신규는 놀발에서 팔린 것만 알 수 있어요. 외부채널은 시트에 신규 구분이 없어요. MAU는 시트 숫자를 쓰지 않고 그 달 DAU를 더한 값이에요. 같은 사람이 여러 날 들어오면 여러 번 세므로 실제 한 달 방문자 수보다 커요. 「-」는 시트에 아직 입력되지 않은 칸이에요.</p>`;
+      <p class="mk-note"><b>기준</b> · 레저는 총판 상품을 뺀 금액이고, 총판은 놀발 판매분과 외부채널을 더한 금액이라 세 사업이 겹치지 않아요. 이 합계에는 총판 외부채널(이 기간 ${won(sum(rows, XA))}원)이 들어 있어, 외부채널을 뺀 시트의 「총 거래금액」보다 커요.<br>총판 신규는 놀발에서 팔린 것만 알 수 있어요. 외부채널은 시트에 신규 구분이 없어요. MAU는 시트 숫자를 쓰지 않고 그 달 1일부터, YAU는 그해 1월 1일부터 DAU를 더한 값이에요. 같은 사람이 여러 날 들어오면 여러 번 세므로 실제 방문자 수보다 커요. 「-」는 시트에 아직 입력되지 않은 칸이에요.</p>`;
     const L = bs.map((b) => b.label), T = bs.map((b) => b.title), n = (v) => f(v) + u;
     chart('mkC1', 'bar', L, BIZ.map((b) => bar(b.n, bs.map((x) => sum(x.rs, b[ck])), b.color, true)), n, f, T, true);
     chart('mkC2', 'bar', L, BIZ.map((b) => bar(b.n, bs.map((x) => sum(x.rs, b[nk])), b.color, true)), n, f, T, true);
     chart('mkC3', 'line', L, [line('DAU', bs.map((x) => avg(x.rs, DAU)), '#257DE0', bs.length === 1)], (v) => int(v) + '명', int, T);
     chart('mkC6', 'line', L, [line('MAU (DAU 누적)', bs.map((x) => mau(x.rs)), '#257DE0', bs.length === 1)], (v) => int(v) + '명', int, T);
     chart('mkC4', 'bar', L, [bar('가입수', bs.map((x) => sum(x.rs, JOIN)), '#257DE0')], (v) => int(v) + '명', int, T);
-    root._csvDay = () => [['기간', '일수', 'DAU(하루 평균)', 'MAU(DAU 누적)', '가입수', ...BIZ.flatMap((b) => [`${b.n} 건수`, `${b.n} 거래액`, `${b.n} 신규 건수`, `${b.n} 신규 거래액`]), '총판 외부채널 건수', '총판 외부채널 거래액', '합계 건수', '합계 거래액'],
-      ...bs.map((b) => [b.k, b.rs.length, avg(b.rs, DAU) == null ? null : Math.round(avg(b.rs, DAU)), mau(b.rs), sum(b.rs, JOIN), ...BIZ.flatMap((z) => [z.c, z.a, z.nc, z.na].map((i) => sum(b.rs, i))), sum(b.rs, XC), sum(b.rs, XA), tot(b.rs, 'c'), tot(b.rs, 'a')])];
+    root._csvDay = () => [['기간', '일수', 'DAU(하루 평균)', 'MAU(DAU 월 누적)', 'YAU(DAU 연 누적)', '가입수', ...BIZ.flatMap((b) => [`${b.n} 건수`, `${b.n} 거래액`, `${b.n} 신규 건수`, `${b.n} 신규 거래액`]), '총판 외부채널 건수', '총판 외부채널 거래액', '합계 건수', '합계 거래액'],
+      ...bs.map((b) => [b.k, b.rs.length, avg(b.rs, DAU) == null ? null : Math.round(avg(b.rs, DAU)), mau(b.rs), yau(b.rs), sum(b.rs, JOIN), ...BIZ.flatMap((z) => [z.c, z.a, z.nc, z.na].map((i) => sum(b.rs, i))), sum(b.rs, XC), sum(b.rs, XA), tot(b.rs, 'c'), tot(b.rs, 'a')])];
   }
 
   // ---- 채널 분석 ----
