@@ -711,6 +711,7 @@ html{scroll-padding-top:calc(var(--headH, 68px) + 8px);}
         <button type="button" data-q="tw">이번 주</button>
         <button type="button" data-q="lw">지난 주</button>
         <button type="button" data-q="tm">이번 달</button>
+        <button type="button" data-q="nm" title="앞으로 체크아웃할 예약의 쿠폰(08 쿠폰 사용)을 볼 때 써요. 예약일로 세는 탭은 아직 값이 없어요">다음 달</button>
         <button type="button" data-q="lm">지난 달</button>
         <button type="button" data-q="d30">최근 30일</button>
         <button type="button" data-q="ty">올해</button>
@@ -1140,14 +1141,14 @@ html{scroll-padding-top:calc(var(--headH, 68px) + 8px);}
           </table>
         </div>
       </div>
-      <div class="footnote" style="margin-bottom:14px;">시트 <b>AK열(쿠폰금액)</b> 기준으로 집계합니다. 조회 기간·필터·취소포함여부 설정이 그대로 반영됩니다.</div>
+      <div class="footnote" style="margin-bottom:14px;"><b>체크아웃한(할) 달</b> 기준, <b>취소를 뺀 모든 예약</b>(사용 완료 + 예약 확정)의 쿠폰금액입니다. 오른쪽 위 「취소 포함」을 켜도 취소 건은 넣지 않아요. <span id="couponRange"></span></div>
       <div class="kpi-grid" id="couponKpis" style="grid-template-columns:repeat(4,1fr);"></div>
 
       <div class="card" style="margin-top:14px;">
         <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px;">
           <div>
             <h3 style="margin-bottom:4px;">연도별 · 월별 쿠폰 사용 금액</h3>
-            <div class="cap" style="margin-bottom:0;">상단 조회기간(시작일/종료일) 필터와 무관하게 선택한 연도 전체를 집계합니다. (공급사/지역 필터·취소포함여부는 반영)</div>
+            <div class="cap" style="margin-bottom:0;">상단 조회기간(시작일/종료일) 필터와 무관하게 선택한 연도 전체를 체크아웃 달로 집계합니다. 취소 제외, 앞으로의 달은 지금까지 들어온 예약 확정 건이에요. (공급사/지역 필터는 반영)</div>
           </div>
           <select id="couponYearSelect" onchange="computeAndRenderCoupon()"></select>
         </div>
@@ -1157,7 +1158,7 @@ html{scroll-padding-top:calc(var(--headH, 68px) + 8px);}
 
       <div class="grid2" style="margin-top:14px;">
         <div class="card">
-          <h3>일별 쿠폰 사용 금액</h3>
+          <h3>일별 쿠폰 사용 금액 (체크아웃일)</h3>
           <div class="chart-box"><canvas id="chartCouponDaily"></canvas></div>
         </div>
         <div class="card">
@@ -1168,7 +1169,7 @@ html{scroll-padding-top:calc(var(--headH, 68px) + 8px);}
 
       <div class="card" style="margin-top:14px;">
         <h3>쿠폰 사용 상세 (공급사별)</h3>
-        <div class="cap">쿠폰을 1건이라도 사용한 예약 기준. 거래액 대비 %는 해당 공급사 총 거래액 대비 쿠폰금액 비중입니다.</div>
+        <div class="cap">취소를 뺀 예약 중 쿠폰을 쓴 건. 거래액 대비 %는 같은 기간에 체크아웃하는 해당 공급사 거래액(취소 제외) 대비 쿠폰금액 비중입니다.</div>
         <div class="table-scroll">
           <table id="tblCoupon"><thead></thead><tbody></tbody></table>
         </div>
@@ -2568,9 +2569,12 @@ function setDateRange(){
   const minD = minDateOf(DERIVED), maxD = maxDateOf(DERIVED);
   if(minD && maxD){
     const toInputVal = d => d.toISOString().slice(0,10);
+    // 쿠폰 사용(08)은 체크아웃일 기준이라 앞으로의 날짜도 고를 수 있어야 한다
+    let lastD = maxD; for(const d of DERIVED){ if(!d.cancelled && d.checkout > lastD) lastD = d.checkout; }
+    lastD = new Date(lastD.getFullYear(), lastD.getMonth()+1, 0, 12);
     const startEl = document.getElementById('filterStart'), endEl = document.getElementById('filterEnd');
-    startEl.min = toInputVal(minD); startEl.max = toInputVal(maxD);
-    endEl.min = toInputVal(minD); endEl.max = toInputVal(maxD);
+    startEl.min = toInputVal(minD); startEl.max = toInputVal(lastD);
+    endEl.min = toInputVal(minD); endEl.max = toInputVal(lastD);
   }
 }
 function populateFilterOptions(){
@@ -2660,7 +2664,7 @@ function quickDate(q){
   const R = {
     today: [t, t], yday: [day(-1), day(-1)],
     tw: [mon, t], lw: [new Date(mon.getTime() - 7*864e5), new Date(mon.getTime() - 864e5)],
-    tm: [new Date(t.getFullYear(), t.getMonth(), 1), t], lm: [new Date(t.getFullYear(), t.getMonth()-1, 1), new Date(t.getFullYear(), t.getMonth(), 0)],
+    tm: [new Date(t.getFullYear(), t.getMonth(), 1), t], nm: [new Date(t.getFullYear(), t.getMonth()+1, 1), new Date(t.getFullYear(), t.getMonth()+2, 0)], lm: [new Date(t.getFullYear(), t.getMonth()-1, 1), new Date(t.getFullYear(), t.getMonth(), 0)],
     d30: [day(-29), t], ty: [new Date(t.getFullYear(), 0, 1), t], all: [null, null],
   }[q];
   if(!R) return;
@@ -3795,11 +3799,19 @@ function kpiDetail(y, mi, savedG, prevAt){
 }
 
 // ---------------- COUPON ----------------
+// 기준(2026-12-29 사용자 요청): 예약한 날이 아니라 체크아웃(사용)하는 날, 취소만 빼고 전부(사용 완료 + 예약 확정). 「취소 포함」 토글은 따르지 않는다.
+const couponBase = () => SCOPE.filter(d => !d.cancelled && d.checkout);
+// 이번 주·이번 달·올해 버튼은 오늘까지라서, 앞으로 체크아웃할 예약이 빠지지 않게 그 주·달·해의 끝까지 본다
+function couponRange(){
+  const on = document.querySelector('#quickDates button.on'), t = new Date(), y = t.getFullYear(), m = t.getMonth();
+  const end = { tw: new Date(y, m, t.getDate() - ((t.getDay()+6)%7) + 6, 23, 59, 59), tm: new Date(y, m+1, 0, 23, 59, 59), ty: new Date(y, 11, 31, 23, 59, 59) }[on && on.dataset.q];
+  return [FILTERS.start, end || FILTERS.end];
+}
 // 연도 선택 옵션은 최초 1회만 채우고(선택값 유지), 데이터 새로고침 시에도 그대로 둡니다.
 function populateCouponYearOptions(){
   const sel = document.getElementById('couponYearSelect');
   if(!sel || sel.dataset.populated) return;
-  const years = [...new Set(DERIVED.map(d=>d.created.getFullYear()))].filter(y=>isFinite(y)).sort((a,b)=>b-a);
+  const years = [...new Set(DERIVED.filter(d=>d.checkout && !d.cancelled).map(d=>d.checkout.getFullYear()))].filter(y=>isFinite(y)).sort((a,b)=>b-a);
   if(!years.length) return;
   const curYear = new Date().getFullYear();
   sel.innerHTML = years.map(y=>`<option value="${y}">${y}년</option>`).join('');
@@ -3807,16 +3819,16 @@ function populateCouponYearOptions(){
   sel.dataset.populated = '1';
 }
 
-// 상단 조회기간(날짜) 필터와 무관하게, 선택한 연도의 월별 쿠폰 사용액을 SCOPE(공급사/지역 필터만 적용) 기준으로 집계합니다.
+// 상단 조회기간(날짜) 필터와 무관하게, 선택한 연도의 월별(체크아웃 달) 쿠폰 사용액을 SCOPE(공급사/지역 필터만 적용) 기준으로 집계합니다.
 function renderCouponYearlyChart(){
   populateCouponYearOptions();
   const sel = document.getElementById('couponYearSelect');
   if(!sel || !sel.value){ showCardError('chartCouponYearly', '집계할 연도 데이터가 없습니다.'); return; }
   const selectedYear = parseInt(sel.value);
-  const base = FILTERS.includeCancelled ? SCOPE : SCOPE.filter(d=>!d.cancelled);
-  const yearRows = base.filter(d=>d.created && d.created.getFullYear()===selectedYear && d.coupon>0);
+  const base = couponBase();
+  const yearRows = base.filter(d=>d.checkout.getFullYear()===selectedYear && d.coupon>0);
   const byMonth = Array(12).fill(0);
-  yearRows.forEach(d=>{ byMonth[d.created.getMonth()] += d.coupon; });
+  yearRows.forEach(d=>{ byMonth[d.checkout.getMonth()] += d.coupon; });
   renderChart('chartCouponYearly','bar', Array.from({length:12},(_,i)=>(i+1)+'월'),
     [{label:`${selectedYear}년 월별 쿠폰 사용액`, data:byMonth, backgroundColor:PALETTE[4]}]);
 
@@ -3827,7 +3839,7 @@ function renderCouponYearlyChart(){
   if(totalEl){
     totalEl.innerHTML = `
       <div class="kpi" style="flex:1; min-width:200px;"><div class="label">${selectedYear}년 합계 사용액</div><div class="value">${fmtWonShort(yearTotal)}원</div></div>
-      <div class="kpi" style="flex:1; min-width:200px;"><div class="label">전체 누적 합계 사용액(전 기간)</div><div class="value">${fmtWonShort(allTimeTotal)}원</div></div>
+      <div class="kpi" style="flex:1; min-width:200px;"><div class="label">전체 누적 합계(전 기간, 예약 확정 포함)</div><div class="value">${fmtWonShort(allTimeTotal)}원</div></div>
     `;
   }
 }
@@ -3835,28 +3847,25 @@ function renderCouponYearlyChart(){
 function computeAndRenderCoupon(){
   try{ renderCouponYearlyChart(); }catch(err){ console.error('[대시보드] 연도별 쿠폰차트 오류:', err); showCardError('chartCouponYearly', err.message); }
 
-  if(!VIEW.length){ return; }
-  const net = activeRows(VIEW);
+  const [from, to] = couponRange();
+  const net = couponBase().filter(d => inRange(d.checkout, from, to));
+  document.getElementById('couponRange').textContent = from || to ? `지금 보는 기간: ${fmtDateShort(from) || '처음'} ~ ${fmtDateShort(to) || '끝'} 체크아웃` : '지금 보는 기간: 전체';
   const couponRows = net.filter(d=>d.coupon>0);
   const couponCount = couponRows.length;
   const couponTotal = couponRows.reduce((a,d)=>a+d.coupon,0);
   const gmvTotal = net.reduce((a,d)=>a+d.price,0);
   const couponSharePct = gmvTotal? couponTotal/gmvTotal : 0;
-  const hasCouponCol = VIEW.some(d=>d.coupon!==null && d.coupon!==undefined);
+  const used = couponRows.filter(d=>d.status.includes('사용')).reduce((a,d)=>a+d.coupon,0);
 
   document.getElementById('couponKpis').innerHTML = `
-    <div class="kpi"><div class="label">쿠폰 사용 건수</div><div class="value">${fmtNum(couponCount)}건</div><div class="delta flat">전체 예약(순) ${fmtNum(net.length)}건 중 ${fmtPct(net.length?couponCount/net.length:0)}</div></div>
-    <div class="kpi"><div class="label">쿠폰 사용 금액</div><div class="value">${fmtWonShort(couponTotal)}원</div><div class="delta flat">AK열(쿠폰금액) 합계</div></div>
+    <div class="kpi"><div class="label">쿠폰 사용 건수</div><div class="value">${fmtNum(couponCount)}건</div><div class="delta flat">취소 뺀 예약 ${fmtNum(net.length)}건 중 ${fmtPct(net.length?couponCount/net.length:0)}</div></div>
+    <div class="kpi"><div class="label">쿠폰 사용 금액</div><div class="value">${fmtWonShort(couponTotal)}원</div><div class="delta flat">사용 완료 ${fmtWonShort(used)} + 예약 확정 ${fmtWonShort(couponTotal-used)}</div></div>
     <div class="kpi"><div class="label">거래액 대비 쿠폰 비중</div><div class="value">${fmtPct(couponSharePct)}</div><div class="delta ${couponSharePct>0.05?'down':'flat'}">거래액 ${fmtWonShort(gmvTotal)}원 대비</div></div>
     <div class="kpi"><div class="label">건당 평균 쿠폰금액</div><div class="value">${fmtWonShort(couponCount? couponTotal/couponCount:0)}원</div><div class="delta flat">쿠폰 사용건 기준</div></div>
   `;
-  if(!hasCouponCol){
-    document.getElementById('couponKpis').insertAdjacentHTML('afterend', '<div class="footnote">⚠ AK열(쿠폰금액) 데이터를 찾지 못했습니다. 원본 시트의 AK열을 확인해주세요.</div>');
-  }
-
   // daily coupon trend
   const byDay = {};
-  couponRows.forEach(d=>{ const k=d.created.toISOString().slice(0,10); byDay[k]=(byDay[k]||0)+d.coupon; });
+  couponRows.forEach(d=>{ const c=d.checkout, k=`${c.getFullYear()}-${String(c.getMonth()+1).padStart(2,'0')}-${String(c.getDate()).padStart(2,'0')}`; byDay[k]=(byDay[k]||0)+d.coupon; });
   const days = Object.keys(byDay).sort();
   renderChart('chartCouponDaily','bar', days, [{label:'쿠폰 사용 금액', data:days.map(k=>byDay[k]), backgroundColor:PALETTE[2]}]);
 
