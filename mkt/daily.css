@@ -10,6 +10,17 @@
 #mkDay .mk-note{font-size:12.5px; color:var(--sub); line-height:1.65; margin:0 0 14px;}
 #mkDay .mk-sp{margin-left:auto;}
 #mkDay .mk-kpis{display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); gap:10px; margin-bottom:14px;}
+#mkDay .mk-kpis.k7{grid-template-columns:repeat(12,minmax(0,1fr));}
+#mkDay .mk-kpis.k7>.kpi{grid-column:span 3;} #mkDay .mk-kpis.k7>.kpi:nth-child(n+5){grid-column:span 4;}
+#mkDay .mk-warn{background:#FFF6E5; border:1px solid #F1D9A6; border-radius:8px; padding:10px 14px; font-size:13px; line-height:1.6; margin-bottom:12px;}
+#mkDay .mk-t2 td{padding-top:8px; padding-bottom:8px; line-height:1.4;}
+#mkDay .mk-t2 th{text-align:right;} #mkDay .mk-t2 th:first-child{text-align:left;} #mkDay .mk-t2 th.g[colspan]{text-align:center;}
+#mkDay .mk-t2 th .mk-raw{font-weight:400;}
+#mkDay .mk-odd{display:grid; grid-template-columns:86px 210px minmax(0,1fr); gap:6px 18px; padding:14px 0; border-top:1px solid var(--line); font-size:13.5px; line-height:1.55;}
+#mkDay .mk-odd .m>div+div{margin-top:8px;}
+#mkDay .mk-odd dl{display:grid; grid-template-columns:170px minmax(0,1fr); gap:4px 14px; margin:0; align-content:start;}
+#mkDay .mk-odd dt{color:var(--sub);} #mkDay .mk-odd dd{margin:0;}
+#mkDay .mk-pre{white-space:pre-line;}
 #mkDay .kpi .label i,#mkDay .mk-dot{display:inline-block; width:9px; height:9px; border-radius:3px; margin-right:6px; vertical-align:0;}
 #mkDay .kpi .value{font-size:21px; white-space:nowrap;}
 #mkDay .kpi .sub{font-size:12.5px; color:var(--sub); line-height:1.6; margin-top:4px;}
@@ -50,7 +61,9 @@
 @media (max-width:1300px){#mkDay .mk-kpis{grid-template-columns:repeat(3,minmax(0,1fr));}}
 @media (max-width:900px){#mkDay .mk-g2{grid-template-columns:minmax(0,1fr);}}
 @media (max-width:760px){
-  #mkDay .mk-kpis{grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px;}
+  #mkDay .mk-kpis,#mkDay .mk-kpis.k7{grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px;}
+  #mkDay .mk-kpis.k7>.kpi,#mkDay .mk-kpis.k7>.kpi:nth-child(n+5){grid-column:auto;} #mkDay .mk-kpis.k7>.kpi:last-child{grid-column:1/-1;}
+  #mkDay .mk-odd{grid-template-columns:minmax(0,1fr);} #mkDay .mk-odd dl{grid-template-columns:minmax(0,1fr); gap:0;} #mkDay .mk-odd dd{margin-bottom:8px;}
   #mkDay .kpi{padding:13px 12px;} #mkDay .kpi .value{font-size:18px;}
   #mkDay .seg{max-width:100%; overflow-x:auto;}
   #mkDay .mk-view,#mkDay .mk-view .seg-btn{width:100%;}

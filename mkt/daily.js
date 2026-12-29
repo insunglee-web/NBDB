@@ -29,6 +29,10 @@
 
   const sum = (rows, i) => { let t = 0, n = 0; for (const r of rows) if (r[i] != null) { t += r[i]; n++; } return n ? t : null; };
   const avg = (rows, i) => { const v = rows.filter((r) => r[i] != null); return v.length ? sum(v, i) / v.length : null; };
+  // MAU: 시트의 MAU는 쓰지 않고, 그 달 1일부터 그날까지 DAU를 더한다 (같은 사람이 여러 날 오면 여러 번 셈)
+  let MAU = new Map();
+  const buildMau = () => { MAU = new Map(); let m = '', t = 0; for (const r of D.days) { if (r[0].slice(0, 7) !== m) { m = r[0].slice(0, 7); t = 0; } if (r[DAU] != null) { t += r[DAU]; MAU.set(r[0], t); } } };
+  const mau = (rows) => { for (let i = rows.length - 1; i >= 0; i--) if (MAU.has(rows[i][0])) return MAU.get(rows[i][0]); return null; };
   const tot = (rows, key) => { const v = BIZ.map((b) => sum(rows, b[key])); return v.every((x) => x == null) ? null : v.reduce((a, x) => a + (x || 0), 0); };
   const cut = (rows, a, b) => rows.filter((r) => r[0] >= a && r[0] <= b);
   const lastFull = () => { for (let i = D.days.length - 1; i >= 0; i--) if (D.days[i][3] != null && D.days[i][7] != null) return D.days[i][0]; return D.days[D.days.length - 1][0]; };
@@ -70,6 +74,65 @@
   const bar = (label, data, color, stacked) => ({ label, data, backgroundColor: color, maxBarThickness: 24, borderRadius: stacked ? 2 : { topLeft: 4, topRight: 4 }, borderColor: '#fff', borderWidth: stacked ? { top: 2 } : 0, borderSkipped: false });
   const line = (label, data, color, dots) => ({ label, data, borderColor: color, backgroundColor: color, borderWidth: 2, tension: 0, pointRadius: dots ? 4 : 0, pointHoverRadius: 5, pointBorderColor: '#fff', pointBorderWidth: dots ? 2 : 0, spanGaps: false });
 
+  // ---- 평소와 달랐던 날과 이유 ----
+  // 지표마다 앞선 4주 같은 요일 평균보다 30% 넘게 차이 난 날을 2개까지 고르고, 우리가 가진 자료(예약 내역·채널·마케팅팀 기록)로 무엇이 달랐는지 붙인다. 추정은 쓰지 않는다.
+  const HOL = { '01-01': '새해 첫날', '03-01': '삼일절', '05-05': '어린이날', '06-06': '현충일', '08-15': '광복절', '10-03': '개천절', '10-09': '한글날', '12-24': '크리스마스 전날', '12-25': '크리스마스' };
+  const LUNAR = [['2025-01-28', '2025-01-30', '설 연휴'], ['2025-10-05', '2025-10-07', '추석 연휴'], ['2026-02-16', '2026-02-18', '설 연휴'], ['2026-09-24', '2026-09-26', '추석 연휴'], ['2027-02-06', '2027-02-08', '설 연휴'], ['2027-09-14', '2027-09-16', '추석 연휴']];
+  const holiday = (d) => LUNAR.find(([a, b]) => d >= a && d <= b)?.[2] || HOL[d.slice(5)] || '';
+  const usual = (d, i) => { const w = [7, 14, 21, 28].map((x) => D.at.get(add(d, -x))?.[i]); return w.some((x) => x == null) ? null : w.reduce((x, y) => x + y, 0) / 4; };
+  function oddDays(rows) {
+    const by = new Map(), end = lastFull();
+    for (const [k, n, i, fm] of [['u', 'DAU', DAU, int], ['j', '가입수', JOIN, int], ...BIZ.map((b) => [b.k, `${b.n} 거래액`, b.a, won])]) {
+      rows.map((r) => { const a = r[0] <= end && r[i] != null ? usual(r[0], i) : null; return a ? { k, n, d: r[0], v: fm(r[i]), a: fm(a), p: r[i] / a - 1 } : null; }).filter((x) => x && Math.abs(x.p) >= 0.3)
+        .sort((a, b) => Math.abs(b.p) - Math.abs(a.p)).slice(0, 2).forEach((x) => { if (!by.has(x.d)) by.set(x.d, []); by.get(x.d).push(x); });
+    }
+    return [...by].sort((a, b) => (a[0] < b[0] ? 1 : -1));
+  }
+  // 채널에서 그날 유난히 늘어난 것 (다른 날 평균 대비)
+  function chUp(d, val, fm, u) {
+    const day = D.ch.filter((r) => r[0] === d); if (!day.length) return '';
+    const n = new Set(D.ch.map((r) => r[0])).size - 1, all = new Map(); for (const r of D.ch) if (r[0] !== d) all.set(r[1], (all.get(r[1]) || 0) + val(r));
+    const up = day.map((r) => ({ k: r[1], v: val(r), a: (all.get(r[1]) || 0) / Math.max(1, n) })).filter((x) => x.v >= x.a * 1.3).sort((a, b) => b.v - b.a - (a.v - a.a)).slice(0, 2).filter((x) => x.v - x.a > 0);
+    return up.map((x) => `${esc(nameOf(x.k))} <b>${fm(x.v)}${u}</b> (평소 ${fm(x.a)}${u})`).join(', ');
+  }
+  const booked = () => { try { return DERIVED; } catch { return []; } }; // index.html 의 예약 내역
+  function stays(d) {
+    const m = new Map(); let n = 0, t = 0;
+    for (const r of booked()) { const c = r.created; if (!c || `${c.getFullYear()}-${String(c.getMonth() + 1).padStart(2, '0')}-${String(c.getDate()).padStart(2, '0')}` !== d) continue; const k = String(r.stay || '이름 없음').replace(/^\s*\[[^\]]*\]\s*/, ''), o = m.get(k) || { k, n: 0, t: 0 }; o.n++; o.t += r.price || 0; n++; t += r.price || 0; m.set(k, o); }
+    return { n, t, top: [...m.values()].sort((a, b) => b.t - a.t).slice(0, 3) };
+  }
+  function reasons(d, list) {
+    const out = [], has = (k) => list.some((x) => x.k === k), r = D.at.get(d), w = D.why?.[d] || {}, h = holiday(d);
+    if (h) out.push(['달력', `<b>${h}</b>`]);
+    if (has('u') || has('j')) {
+      const j = chUp(d, (x) => x[5] + x[6], int, '명'), i = chUp(d, (x) => x[4], int, '건'), c = chUp(d, (x) => x[2], won, '원');
+      if (j) out.push(['가입이 늘어난 채널', j]); if (i) out.push(['앱 설치가 늘어난 채널', i]); if (c) out.push(['광고비가 늘어난 채널', c]);
+    }
+    if (has('s')) {
+      const s = stays(d), g = s.top.filter((x) => x.t >= s.t * 0.1);
+      out.push(['숙박에서 많이 팔린 곳', s.n ? g.map((x) => `${esc(x.k)} <b>${won(x.t)}원</b> (${x.n}건)`).join(', ') || '한곳에 몰리지 않았어요' : booked().length ? '이 날짜의 예약 내역이 없어요' : '예약 내역을 불러오는 중이에요…']);
+    }
+    if (has('c')) {
+      const own = r[6] - (r[XA] || 0), ue = usual(d, XA), uc = usual(d, 6);
+      out.push(['총판 나눠 보기', `외부채널 <b>${won(r[XA])}원</b> (평소 ${won(ue)}), 놀발 판매분 <b>${won(own)}원</b> (평소 ${won(uc - ue)})`]);
+    }
+    if (has('l')) {
+      const un = usual(d, 10), u = usual(d, 4), a = chUp(d, (x) => x[13] + x[14], won, '원');
+      out.push(['레저 나눠 보기', `신규 <b>${won(r[10])}원</b> (평소 ${won(un)}), 재구매 <b>${won(r[4] - r[10])}원</b> (평소 ${won(u - un)})`]);
+      if (a) out.push(['구매가 늘어난 채널 (전체 사업)', a]);
+    }
+    for (const [k, n] of [['u', 'DAU·가입'], ['l', '레저'], ['s', '숙박'], ['c', '총판']]) if (w[k] && (has(k) || (k === 'u' && has('j')))) out.push([`마케팅팀 기록 · ${n}`, `<span class="mk-pre">${esc(w[k])}</span>`]);
+    return out;
+  }
+  let oddWait = 0;
+  function oddCard(odd) {
+    if (odd.length && !booked().length && !oddWait) { // 예약 내역은 대시보드가 따로 불러온다 → 다 받으면 이 칸만 다시 그린다
+      let n = 0; oddWait = setInterval(() => { if (!booked().length && ++n < 60) return; clearInterval(oddWait); oddWait = 0; const el = root.querySelector('#mkOdd'); if (el && booked().length) el.innerHTML = oddCard(oddDays(cut(D.days, S.from, S.to))); }, 1500);
+    }
+    return `<div class="mk-h"><h3>평소와 달랐던 날</h3><small>앞선 4주 같은 요일 평균보다 30% 넘게 차이 난 날, 지표마다 2개까지. 이유는 예약 내역·에어브릿지·마케팅팀 기록에서 찾은 것만 적어요.</small></div>
+      ${odd.length ? odd.map(([d, list]) => `<div class="mk-odd"><div class="d"><b>${md(d)} (${WD[wd(d)]})</b></div><div class="m">${list.map((o) => `<div>${o.n} <b>${o.v}</b> <span class="${o.p > 0 ? 'up' : 'dn'}">${o.p > 0 ? '▲' : '▼'} ${pct(Math.abs(o.p), 0)}</span><span class="mk-raw">평소 ${o.a}</span></div>`).join('')}</div><dl>${reasons(d, list).map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join('') || '<dd>자료에서 이유를 찾지 못했어요.</dd>'}</dl></div>`).join('') : '<p class="mk-note">이 기간에는 크게 달랐던 날이 없어요.</p>'}`;
+  }
+
   // ---- 일자별 지표 ----
   function buckets(rows) {
     const m = new Map();
@@ -87,49 +150,50 @@
     const kpi = (label, val, unit, d, sub, color) => `<div class="kpi"><div class="label">${color ? `<i style="background:${color}"></i>` : ''}${label}</div><div class="value">${val}<small style="font-size:.6em; font-weight:600;">${unit}</small></div>${d}<div class="sub">${sub}</div></div>`;
     const own = (b, rs) => { const c = sum(rs, b.c); return b.k === 'c' && c != null ? c - (sum(rs, XC) || 0) : c; }; // 신규 비중의 분모: 총판은 놀발에서 팔린 것만
     const missing = rows.filter((r) => r[3] == null || r[5] == null || r[7] == null || r[JOIN] == null).map((r) => md(r[0]));
-    // 평소와 달랐던 날: 앞선 4주 같은 요일 평균과 비교
-    const at = new Map(D.days.map((r) => [r[0], r])), odd = [];
-    for (const [n, i, fm] of [['DAU', DAU, int], ['가입수', JOIN, int], ...BIZ.map((b) => [`${b.n} 거래액`, b.a, won])]) {
-      const list = rows.map((r) => { const w = [7, 14, 21, 28].map((x) => at.get(add(r[0], -x))?.[i]); if (r[i] == null || w.some((x) => x == null) || r[0] > lastFull()) return null; const a = w.reduce((x, y) => x + y, 0) / 4; return a ? { n, d: r[0], v: fm(r[i]), a: fm(a), p: r[i] / a - 1 } : null; }).filter((x) => x && Math.abs(x.p) >= 0.3);
-      odd.push(...list.sort((a, b) => Math.abs(b.p) - Math.abs(a.p)).slice(0, 2));
-    }
+    const odd = oddDays(rows);
     const wk = [...WD].map((_, i) => rows.filter((r) => wd(r[0]) === i)), wc = [[DAU, int], [JOIN, int], ...BIZ.map((b) => [b.a, won])];
     const wv = wk.map((rs) => wc.map(([i]) => avg(rs, i))), wmax = wc.map((_, j) => Math.max(...wv.map((v) => v[j] ?? -1)));
-    const cells = (rs) => `<td>${int(avg(rs, DAU))}</td><td>${int(sum(rs, JOIN))}</td>${BIZ.map((b) => `<td class="g">${int(sum(rs, b.c))}</td><td>${int(sum(rs, b.a))}</td><td>${int(sum(rs, b.nc))}</td><td>${int(sum(rs, b.na))}</td>`).join('')}<td class="g">${int(tot(rs, 'c'))}</td><td>${int(tot(rs, 'a'))}</td>`;
+    const two = (x, y, c, t) => `<td${c ? ` class="${c}"` : ''}${t ? ` title="${t}"` : ''}>${x}<span class="mk-raw">${y || '&nbsp;'}</span></td>`, D1 = S.unit === 'd';
+    const amt = (rs, ai, ci, c) => { const v = sum(rs, ai); return two(won(v), v == null ? '' : int(sum(rs, ci)) + '건', c, v == null ? '' : int(v) + '원'); };
+    const cells = (rs, all) => { const many = all || !D1, e = rs.filter((x) => MAU.has(x[0])).pop(); return `${two(int(avg(rs, DAU)), many ? '하루 평균' : '')}${two(int(mau(rs)), many && e ? `${md(e[0])}까지` : '')}${two(int(sum(rs, JOIN)), many ? `하루 ${int(avg(rs, JOIN))}` : '')}${BIZ.map((b) => amt(rs, b.a, b.c, 'g') + amt(rs, b.na, b.nc)).join('')}${two(won(tot(rs, 'a')), tot(rs, 'c') == null ? '' : int(tot(rs, 'c')) + '건', 'g', tot(rs, 'a') == null ? '' : int(tot(rs, 'a')) + '원')}`; };
+    const fullLen = (b) => (S.unit === 'w' ? 7 : +monthEnd(b.k + '-01').slice(8)), part = (b) => (!D1 && b.rs.length < fullLen(b) ? `${b.rs.length}일치만` : '');
+    const mEnd = rows.filter((x) => MAU.has(x[0])).pop(), mb = mEnd && moveMonth(mEnd[0], S.cmp === 'year' ? -12 : -1);
     root.querySelector('#mkBody').innerHTML = `
       <div class="mk-bar">${seg('q', [['7', '7일'], ['30', '30일'], ['m', '이번 달'], ['lm', '지난달'], ['y', '올해'], ['all', '전체']], S.q)}
         <input type="date" data-in="from" value="${S.from}" min="${D.days[0][0]}" max="${D.days[D.days.length - 1][0]}" aria-label="시작일"> ~ <input type="date" data-in="to" value="${S.to}" min="${D.days[0][0]}" max="${D.days[D.days.length - 1][0]}" aria-label="종료일">
         ${seg('unit', [['d', '일별'], ['w', '주별'], ['m', '월별']], S.unit)}
         <select data-in="cmp" aria-label="비교 기간"><option value="prev"${S.cmp === 'prev' ? ' selected' : ''}>직전 기간과 비교</option><option value="year"${S.cmp === 'year' ? ' selected' : ''}>작년 같은 기간과 비교</option></select></div>
       <p class="mk-note">${S.from} ~ ${S.to} (${span(S.from, S.to)}일) · ${cr ? `비교 ${cr[0]} ~ ${cr[1]}` : '비교할 이전 자료가 없어요 (시트는 2025년 1월 1일부터)'}${missing.length ? ` · 아직 다 입력되지 않은 날 ${missing.length > 5 ? missing.length + '일' : missing.join(', ')}` : ''}</p>
-      <div class="mk-kpis">
+      <div class="mk-kpis k7">
         ${kpi('하루 평균 DAU', int(avg(rows, DAU)), '명', delta(avg(rows, DAU), avg(prev, DAU)), '')}
+        ${kpi('MAU (DAU 누적)', int(mau(rows)), '명', delta(mau(rows), mb && MAU.get(mb)), mEnd ? `${+mEnd[0].slice(5, 7)}월 1~${+mEnd[0].slice(8)}일 DAU 합계<br>${S.cmp === 'year' ? '작년' : '지난달'} 같은 날짜까지와 비교` : '')}
         ${kpi('가입수', int(sum(rows, JOIN)), '명', delta(sum(rows, JOIN), sum(prev, JOIN)), `하루 평균 ${int(avg(rows, JOIN))}명`)}
-        ${BIZ.map((b) => kpi(`${b.n} 거래액`, won(sum(rows, b.a)), '원', delta(sum(rows, b.a), sum(prev, b.a)), `${int(sum(rows, b.c))}건<br>신규 <b>${int(sum(rows, b.nc))}건</b> · ${won(sum(rows, b.na))}원<br>신규 비중 ${pct(sum(rows, b.nc) / own(b, rows))}${b.k === 'c' ? ' (놀발 판매분)' : ''}`, b.color)).join('')}
         ${kpi('세 사업 합계', won(tot(rows, 'a')), '원', delta(tot(rows, 'a'), tot(prev, 'a')), `${int(tot(rows, 'c'))}건<br>신규 <b>${int(tot(rows, 'nc'))}건</b> · ${won(tot(rows, 'na'))}원`)}
+        ${BIZ.map((b) => kpi(`${b.n} 거래액`, won(sum(rows, b.a)), '원', delta(sum(rows, b.a), sum(prev, b.a)), `${int(sum(rows, b.c))}건<br>신규 <b>${int(sum(rows, b.nc))}건</b> · ${won(sum(rows, b.na))}원<br>신규 비중 ${pct(sum(rows, b.nc) / own(b, rows))}${b.k === 'c' ? ' (놀발 판매분)' : ''}`, b.color)).join('')}
       </div>
       <div class="mk-bar">${seg('money', [['1', '금액으로 보기'], ['0', '건수로 보기']], m ? '1' : '0')}</div>
       <div class="mk-g2">
         <div class="card"><div class="mk-h"><h3>사업별 거래${m ? '액' : '건수'}</h3></div><div class="chart-box"><canvas id="mkC1" role="img" aria-label="사업별 거래 추이, 값은 아래 표에 있어요"></canvas></div></div>
         <div class="card"><div class="mk-h"><h3>사업별 신규 거래${m ? '액' : '건수'}</h3><small>시트의 「신규」 기준</small></div><div class="chart-box"><canvas id="mkC2" role="img" aria-label="사업별 신규 거래 추이, 값은 아래 표에 있어요"></canvas></div></div>
         <div class="card"><div class="mk-h"><h3>DAU</h3><small>${S.unit === 'd' ? '하루 방문자' : '하루 평균'}</small></div><div class="chart-box"><canvas id="mkC3" role="img" aria-label="DAU 추이, 값은 아래 표에 있어요"></canvas></div></div>
+        <div class="card"><div class="mk-h"><h3>MAU (DAU 누적)</h3><small>매달 1일부터 더해요</small></div><div class="chart-box"><canvas id="mkC6" role="img" aria-label="DAU 누적 MAU 추이, 값은 아래 표에 있어요"></canvas></div></div>
         <div class="card"><div class="mk-h"><h3>가입수</h3></div><div class="chart-box"><canvas id="mkC4" role="img" aria-label="가입수 추이, 값은 아래 표에 있어요"></canvas></div></div>
-        <div class="card"><div class="mk-h"><h3>평소와 달랐던 날</h3><small>앞선 4주 같은 요일 평균보다 30% 넘게 차이 난 날, 지표마다 2개까지</small></div>
-          ${odd.length ? `<div class="table-scroll"><table style="min-width:420px;"><thead><tr><th>지표</th><th>날짜</th><th>그날</th><th>평소</th><th>차이</th></tr></thead><tbody>${odd.map((o) => `<tr><td>${o.n}</td><td>${md(o.d)} (${WD[wd(o.d)]})</td><td>${o.v}</td><td>${o.a}</td><td class="${o.p > 0 ? 'up' : 'dn'}">${o.p > 0 ? '▲' : '▼'} ${pct(Math.abs(o.p), 0)}</td></tr>`).join('')}</tbody></table></div>` : '<p class="mk-note">이 기간에는 크게 달랐던 날이 없어요.</p>'}</div>
         <div class="card"><div class="mk-h"><h3>요일별 하루 평균</h3><small>굵은 글씨가 가장 높은 요일</small></div><div class="table-scroll"><table style="min-width:420px;"><thead><tr><th>요일</th><th>DAU</th><th>가입수</th>${BIZ.map((b) => `<th>${b.n}</th>`).join('')}</tr></thead><tbody>${wv.map((v, i) => `<tr><td>${WD[i]}</td>${v.map((x, j) => `<td class="${x != null && x === wmax[j] ? 'top' : ''}">${wc[j][1](x)}</td>`).join('')}</tr>`).join('')}</tbody></table></div></div>
       </div>
-      <div class="card"><div class="mk-h"><h3>${{ d: '일자', w: '주', m: '월' }[S.unit]}별 표</h3><small>금액 단위 원</small><button type="button" class="btn mk-sp" data-act="csvDay">엑셀용 CSV 내려받기</button></div>
-        <div class="table-scroll"><table><thead><tr><th rowspan="2">${{ d: '날짜', w: '주', m: '월' }[S.unit]}</th><th rowspan="2">DAU</th><th rowspan="2">가입수</th>${BIZ.map((b) => `<th class="g" colspan="4"><span class="mk-dot" style="background:${b.color}"></span>${b.n}</th>`).join('')}<th class="g" colspan="2">합계</th></tr>
-          <tr class="g2">${BIZ.map(() => '<th class="g">건수</th><th>거래액</th><th>신규 건수</th><th>신규 거래액</th>').join('')}<th class="g">건수</th><th>거래액</th></tr></thead>
-          <tbody><tr class="sum"><td>기간 전체</td>${cells(rows)}</tr>${bs.slice().reverse().map((b) => `<tr><td>${S.unit === 'd' ? `${long(b.k)} <span class="${wd(b.k) > 4 ? 'we' : ''}">${WD[wd(b.k)]}</span>` : S.unit === 'w' ? `${long(b.rs[0][0])}~${md(b.rs[b.rs.length - 1][0])}` : b.k.replace('-', '.')}</td>${cells(b.rs)}</tr>`).join('')}</tbody></table></div></div>
-      <p class="mk-note"><b>기준</b> · 레저는 총판 상품을 뺀 금액이고, 총판은 놀발 판매분과 외부채널을 더한 금액이라 세 사업이 겹치지 않아요. 이 합계에는 총판 외부채널(이 기간 ${won(sum(rows, XA))}원)이 들어 있어, 외부채널을 뺀 시트의 「총 거래금액」보다 커요.<br>총판 신규는 놀발에서 팔린 것만 알 수 있어요. 외부채널은 시트에 신규 구분이 없어요. DAU는 기간을 묶으면 더하지 않고 하루 평균으로 보여요. 「-」는 시트에 아직 입력되지 않은 칸이에요.</p>`;
+      <div class="card" id="mkOdd">${oddCard(odd)}</div>
+      <div class="card"><div class="mk-h"><h3>${{ d: '일자', w: '주', m: '월' }[S.unit]}별 표</h3><small>${D1 ? '맨 위 줄은 기간 전체예요. DAU만 하루 평균이고 나머지는 합계예요.' : 'DAU는 하루 평균, MAU는 그 달 1일부터 누적, 가입수와 거래는 합계예요.'} 금액에 마우스를 올리면 원 단위까지 나와요.</small><button type="button" class="btn mk-sp" data-act="csvDay">엑셀용 CSV 내려받기</button></div>
+        <div class="table-scroll"><table class="mk-t2"><thead><tr><th rowspan="2">${{ d: '날짜', w: '주 (월~일)', m: '월' }[S.unit]}</th><th rowspan="2">DAU${D1 ? '' : '<span class="mk-raw">하루 평균</span>'}</th><th rowspan="2">MAU<span class="mk-raw">DAU 누적</span></th><th rowspan="2">가입수${D1 ? '' : '<span class="mk-raw">합계</span>'}</th>${BIZ.map((b) => `<th class="g" colspan="2"><span class="mk-dot" style="background:${b.color}"></span>${b.n}</th>`).join('')}<th class="g" rowspan="2">세 사업 합계</th></tr>
+          <tr class="g2">${BIZ.map(() => '<th class="g">전체</th><th>그중 신규</th>').join('')}</tr></thead>
+          <tbody><tr class="sum">${two('기간 전체', `${rows.length}일`)}${cells(rows, true)}</tr>${bs.slice().reverse().map((b) => `<tr>${D1 ? two(`${long(b.k)} <span class="${wd(b.k) > 4 ? 'we' : ''}">${WD[wd(b.k)]}</span>`, '') : S.unit === 'w' ? two(`${long(b.rs[0][0])} ~ ${md(b.rs[b.rs.length - 1][0])}`, part(b)) : two(b.k.replace('-', '.'), part(b))}${cells(b.rs)}</tr>`).join('')}</tbody></table></div></div>
+      <p class="mk-note"><b>기준</b> · 레저는 총판 상품을 뺀 금액이고, 총판은 놀발 판매분과 외부채널을 더한 금액이라 세 사업이 겹치지 않아요. 이 합계에는 총판 외부채널(이 기간 ${won(sum(rows, XA))}원)이 들어 있어, 외부채널을 뺀 시트의 「총 거래금액」보다 커요.<br>총판 신규는 놀발에서 팔린 것만 알 수 있어요. 외부채널은 시트에 신규 구분이 없어요. MAU는 시트 숫자를 쓰지 않고 그 달 DAU를 더한 값이에요. 같은 사람이 여러 날 들어오면 여러 번 세므로 실제 한 달 방문자 수보다 커요. 「-」는 시트에 아직 입력되지 않은 칸이에요.</p>`;
     const L = bs.map((b) => b.label), T = bs.map((b) => b.title), n = (v) => f(v) + u;
     chart('mkC1', 'bar', L, BIZ.map((b) => bar(b.n, bs.map((x) => sum(x.rs, b[ck])), b.color, true)), n, f, T, true);
     chart('mkC2', 'bar', L, BIZ.map((b) => bar(b.n, bs.map((x) => sum(x.rs, b[nk])), b.color, true)), n, f, T, true);
     chart('mkC3', 'line', L, [line('DAU', bs.map((x) => avg(x.rs, DAU)), '#257DE0', bs.length === 1)], (v) => int(v) + '명', int, T);
+    chart('mkC6', 'line', L, [line('MAU (DAU 누적)', bs.map((x) => mau(x.rs)), '#257DE0', bs.length === 1)], (v) => int(v) + '명', int, T);
     chart('mkC4', 'bar', L, [bar('가입수', bs.map((x) => sum(x.rs, JOIN)), '#257DE0')], (v) => int(v) + '명', int, T);
-    root._csvDay = () => [['기간', '일수', 'DAU(하루 평균)', '가입수', ...BIZ.flatMap((b) => [`${b.n} 건수`, `${b.n} 거래액`, `${b.n} 신규 건수`, `${b.n} 신규 거래액`]), '총판 외부채널 건수', '총판 외부채널 거래액', '합계 건수', '합계 거래액'],
-      ...bs.map((b) => [b.k, b.rs.length, avg(b.rs, DAU) == null ? null : Math.round(avg(b.rs, DAU)), sum(b.rs, JOIN), ...BIZ.flatMap((z) => [z.c, z.a, z.nc, z.na].map((i) => sum(b.rs, i))), sum(b.rs, XC), sum(b.rs, XA), tot(b.rs, 'c'), tot(b.rs, 'a')])];
+    root._csvDay = () => [['기간', '일수', 'DAU(하루 평균)', 'MAU(DAU 누적)', '가입수', ...BIZ.flatMap((b) => [`${b.n} 건수`, `${b.n} 거래액`, `${b.n} 신규 건수`, `${b.n} 신규 거래액`]), '총판 외부채널 건수', '총판 외부채널 거래액', '합계 건수', '합계 거래액'],
+      ...bs.map((b) => [b.k, b.rs.length, avg(b.rs, DAU) == null ? null : Math.round(avg(b.rs, DAU)), mau(b.rs), sum(b.rs, JOIN), ...BIZ.flatMap((z) => [z.c, z.a, z.nc, z.na].map((i) => sum(b.rs, i))), sum(b.rs, XC), sum(b.rs, XA), tot(b.rs, 'c'), tot(b.rs, 'a')])];
   }
 
   // ---- 채널 분석 ----
@@ -186,7 +250,7 @@
           ${shown.map((x) => `<tr><td><button type="button" class="mk-pick" data-act="pick" data-v="${esc(x.k)}">${dot(x.k)}${esc(nameOf(x.k))}${x.appOnly ? '<span class="mk-tag">앱 성과만</span>' : ''}${NAMES[x.k] ? `<span class="mk-raw">${esc(x.k)}</span>` : ''}</button></td>${COLS.map(([k, , fm]) => `<td>${zero(k, x[k]) || fm(x[k])}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
         ${list.length > 15 ? `<p style="margin-top:12px;"><button type="button" class="btn" data-act="all">${S.all ? '15개만 보기' : `전체 ${list.length}개 채널 보기`}</button></p>` : ''}</div>
       ${sel.length ? `<div class="card"><div class="mk-h"><h3>고른 채널 일자별 로우</h3><small>${sel.map((k) => esc(nameOf(k))).join(', ')}</small></div><div class="table-scroll"><table><thead><tr><th>날짜</th><th style="text-align:left;">채널</th><th>광고비</th><th>클릭</th><th>앱 설치</th><th>가입(앱)</th><th>가입(웹)</th><th>첫 구매(앱)</th><th>재구매(앱)</th><th>구매(앱)</th><th>구매(웹)</th><th>구매액(앱)</th><th>구매액(웹)</th></tr></thead><tbody>${selRows.map((r) => `<tr><td>${long(r[0])} ${WD[wd(r[0])]}</td><td style="text-align:left;">${dot(r[1])}${esc(nameOf(r[1]))}</td>${[2, 3, 4, 5, 6, 7, 10, 11, 12, 13, 14].map((i) => `<td>${int(r[i])}</td>`).join('')}</tr>`).join('')}</tbody></table></div></div>` : ''}
-      <p class="mk-note"><b>기준</b> · 에어브릿지가 채널에 연결한 성과라 일자별 지표의 실제 거래액과 다를 수 있어요. 광고비는 에어브릿지에 비용이 들어오는 매체만 있어요. 전체 줄의 ROAS와 비용은 광고비가 잡힌 채널만으로 계산해요.${appOnly.length ? `<br>「앱 성과만」 표시(${esc(appOnly.join(', '))})는 웹 가입·구매가 모두 0으로 들어오는 채널이에요. 웹 성과가 빠졌을 수 있어 ROAS가 낮게 보일 수 있어요.` : ''}<br>네이버 쇼핑검색은 시트의 「쇼검」 묶음에서 비용(naver.searchad)과 성과(navershopping)를 합친 값이에요. 시트에는 최근 30일만 남아서, 이 화면을 열 때 날짜별로 따로 저장해 쌓아요.${D.saved ? '' : ' <b>지금은 저장소에 연결되지 않아 시트에 있는 기간만 보여요.</b>'}</p>`;
+      <p class="mk-note"><b>기준</b> · 에어브릿지가 채널에 연결한 성과라 일자별 지표의 실제 거래액과 다를 수 있어요. 광고비는 에어브릿지에 비용이 들어오는 매체만 있어요. 전체 줄의 ROAS와 비용은 광고비가 잡힌 채널만으로 계산해요.${appOnly.length ? `<br>「앱 성과만」 표시(${esc(appOnly.join(', '))})는 웹 가입·구매가 모두 0으로 들어오는 채널이에요. 웹 성과가 빠졌을 수 있어 ROAS가 낮게 보일 수 있어요.` : ''}<br>네이버 쇼핑검색은 시트의 「쇼검」 묶음에서 비용(naver.searchad)과 성과(navershopping)를 합친 값이에요. 시트에는 최근 30일만 남아서, 우리 저장소에 매일 밤 날짜별로 쌓아요.</p>`;
     if (sel.length) {
       const by = new Map(rows.map((r) => [r[0] + '|' + r[1], r])), has = new Set(rows.map((r) => r[0]));
       chart('mkC5', 'line', days.map(md), S.sel.map((k, i) => k && line(nameOf(k), days.map((d) => { const r = by.get(d + '|' + k); return r ? pack([r])[S.cm] : has.has(d) && S.cm !== 'roas' ? 0 : null; }), SLOT[i], days.length < 2)).filter(Boolean), (v) => mf(v) + mu, mf, days.map((d) => `${d} (${WD[wd(d)]})`));
@@ -199,8 +263,8 @@
     const keep = [...root.querySelectorAll('.table-scroll')].map((x) => x.scrollLeft);
     Object.keys(charts).forEach((k) => { charts[k].destroy(); delete charts[k]; });
     root.innerHTML = `<div class="mk-bar"><div class="mk-view">${seg('view', [['day', '일자별 지표'], ['ch', '채널 분석 (에어브릿지)']], S.view)}</div>
-      <span class="mk-note" style="margin:0;">${new Date(D.at).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })} 시트 기준 · 위쪽 조회기간·공급사 필터와 상관없이 전체 사업 기준이에요</span>
-      <button type="button" class="btn mk-sp" data-act="reload">새로 불러오기</button></div><div id="mkBody"></div>`;
+      <span class="mk-note" style="margin:0;">${new Date(D.sheetAt || Date.now()).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })} 시트 기준 · 위쪽 조회기간·공급사 필터와 상관없이 전체 사업 기준이에요</span>
+      <button type="button" class="btn mk-sp" data-act="reload">새로 불러오기</button></div>${D.lost?.some((x) => x !== '변동 사유') ? `<p class="mk-warn" role="alert">마케팅 시트에서 ${esc(D.lost.filter((x) => x !== '변동 사유').join(', '))} 탭을 읽지 못해 우리 저장소에 쌓아 둔 자료를 보여 드려요. 시트가 지워졌거나 공유가 바뀌었는지 확인해 주세요.</p>` : ''}${D.saved ? '' : '<p class="mk-warn" role="alert">저장소에 연결되지 않아 지금은 시트 값만 보여 드려요. 새 자료가 저장되지 않고 있어요.</p>'}<div id="mkBody"></div>`;
     (S.view === 'day' ? dayView : chView)();
     root.querySelectorAll('.table-scroll').forEach((x, i) => { if (keep[i]) x.scrollLeft = keep[i]; });
   }
@@ -215,7 +279,7 @@
       const j = await (await fetch(API, { signal: AbortSignal.timeout(45000) })).json();
       if (!j.ok) throw new Error(j.error || '불러오지 못했어요.');
       if (!j.days.length) throw new Error('시트에 일자별 자료가 없어요.');
-      D = j;
+      D = j; D.at = new Map(D.days.map((r) => [r[0], r])); buildMau();
       if (S.q) [S.from, S.to] = quick(S.q, lastFull(), D.days[0][0]);
       if (S.cq && D.ch.length) [S.cf, S.ct] = quick(S.cq, D.chTo, D.chFrom);
       draw();
