@@ -551,7 +551,7 @@
     FIELDS.forEach((f) => { $(f).value = (v && v[f]) || ''; });
     const combo = v && v.bnStyle ? null : nextCombo(); // 처음(또는 예전에 저장한) 숙소는 지난번과 다른 조합으로
     Object.keys(OPTS).forEach((f) => { $(f).value = (v && v[f]) || (combo && combo[f]) || OPTS[f]; });
-    $('bnDateOn').checked = v ? !!v.dateOn : mode === 'nol'; // 슈퍼놀딜은 기간을 넣은 채로 시작
+    $('bnDateOn').checked = mode === 'gong' || !v || !!v.dateOn; // 공동구매는 항상 기간을 넣은 채로 연다(12/30 요청, 전에 뺐던 숙소도). 슈퍼놀딜은 뺀 것을 기억
     which();
     color = (v && v.color) || 'green'; sideAt = (v && v.sideAt) || 0;
     setEn(v && v.enAt >= 0 ? v.enAt : nextEn()); // 새 숙소는 지난번과 다른 문구로
